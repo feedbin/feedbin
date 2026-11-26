@@ -41,6 +41,24 @@ class Settings::BillingsControllerTest < ActionController::TestCase
     StripeMock.stop
   end
 
+  test "an app subscription that has ended says when, and one refunded says so" do
+    start_stripe
+    user = users(:ann)
+    subscription = StoreSubscription.record(apple_state(product: "yearly_pro_v1", expires: 1.month.from_now), user: user)
+    user.reload.sync_store_plan
+    subscription.update!(status: :expired, expires_at: Time.utc(2026, 1, 5))
+    user.reload.sync_store_plan
+    login_as user
+    get :index
+    assert_includes response.body, "$5.99 a year · Ended January 5, 2026"
+
+    subscription.update!(status: :revoked)
+    get :index
+    assert_includes response.body, "$5.99 a year · Refunded"
+  ensure
+    StripeMock.stop
+  end
+
   test "should get payment_history" do
     StripeMock.start
     events = [

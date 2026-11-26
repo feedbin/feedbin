@@ -59,8 +59,11 @@ module SettingsHelper
     end
     if subscription.grace? || subscription.retrying?
       parts << "Payment failed"
+    elsif subscription.revoked?
+      parts << "Refunded"
     elsif subscription.expires_at
-      parts << "#{subscription.renews? ? "Renews" : "Ends"} #{subscription.expires_at.to_date.strftime("%B %-d, %Y")}"
+      verb = if subscription.expired? then "Ended" elsif subscription.renews? then "Renews" else "Ends" end
+      parts << "#{verb} #{subscription.expires_at.to_date.strftime("%B %-d, %Y")}"
     end
     parts.join(" · ")
   end
