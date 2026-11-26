@@ -16,7 +16,7 @@ module Api
       def proof_params
         store = required_string("store")
         raise invalid("store", "invalid_value", "Store must be apple.") unless store == "apple"
-        {signed_transaction: required_string("signed_transaction")}
+        {signed_transaction: required_string("signed_transaction"), signed_renewal_info: optional_string("signed_renewal_info")}
       end
 
       # A lapsed account must be able to buy its way back.

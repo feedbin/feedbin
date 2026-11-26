@@ -664,13 +664,13 @@ class User < ApplicationRecord
 
   # Attaches the subscription a signed-in app holds to this account. Raises
   # StoreSubscription::OwnedByAnotherAccount when it is live on another.
-  def claim_store_subscription(signed_transaction:)
-    StoreSubscription::Claim.new(self, signed_transaction: signed_transaction).run
+  def claim_store_subscription(signed_transaction:, signed_renewal_info: nil)
+    StoreSubscription::Claim.new(self, signed_transaction:, signed_renewal_info:).run
   end
 
   # Takes the same subscription from the account that has it.
-  def take_store_subscription(signed_transaction:)
-    StoreSubscription::Claim.new(self, signed_transaction: signed_transaction).take
+  def take_store_subscription(signed_transaction:, signed_renewal_info: nil)
+    StoreSubscription::Claim.new(self, signed_transaction:, signed_renewal_info:).take
   end
 
   def activate

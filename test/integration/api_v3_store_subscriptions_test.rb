@@ -55,6 +55,32 @@ class ApiV3StoreSubscriptionsTest < ActionDispatch::IntegrationTest
     assert_equal "/signed_transaction", JSON.parse(response.body)["errors"].first["pointer"]
   end
 
+  test "the renewal info sent beside the transaction says whether it renews" do
+    present_with_renewal apple_transaction(id: "3100"), apple_renewal(originalTransactionId: "3100", autoRenewStatus: 0)
+
+    assert_response :success
+    billing = JSON.parse(response.body)["plan"]["billing"]
+    assert_equal "active", billing["state"]
+    assert_equal false, billing["renews"]
+  end
+
+  test "renewal info in a grace period keeps the account paid for, and says the payment failed" do
+    transaction = apple_transaction(id: "3200", expires: 1.day.ago)
+    present_with_renewal transaction, apple_renewal(originalTransactionId: "3200", gracePeriodExpiresDate: milliseconds(5.days.from_now))
+
+    assert_response :success
+    plan = JSON.parse(response.body)["plan"]
+    assert_equal "active", plan["status"]
+    assert_equal "grace", plan["billing"]["state"]
+  end
+
+  test "renewal info of another subscription is refused" do
+    present_with_renewal apple_transaction(id: "3300"), apple_renewal(originalTransactionId: "9999")
+
+    assert_response :unprocessable_content
+    assert_empty StoreSubscription.all
+  end
+
   test "a transaction of some other app is refused" do
     present apple_transaction(bundleId: "com.example.other")
 
@@ -159,6 +185,12 @@ class ApiV3StoreSubscriptionsTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+  def present_with_renewal(transaction, renewal)
+    AppStore::SignedPayload.stub(:decode, ->(token) { (token == "signed-renewal") ? renewal : transaction }) do
+      post "/v3/account/store_subscriptions", params: {store: "apple", signed_transaction: "signed", signed_renewal_info: "signed-renewal"}.to_json, headers: json
+    end
+  end
 
   def present(transaction)
     AppStore::SignedPayload.stub(:decode, transaction) do

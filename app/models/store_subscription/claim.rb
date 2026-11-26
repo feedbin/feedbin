@@ -1,12 +1,14 @@
 # An account presenting the subscription its store account holds: the signed
-# transaction is the proof, and Apple's own API is asked for the state where
-# it can be.
+# transaction is the proof, with the renewal info Apple signed beside it when
+# the app sends it (whether it renews, a payment being retried), and Apple's
+# own API is asked for the state where it can be.
 class StoreSubscription::Claim
   class Invalid < StandardError; end
 
-  def initialize(user, signed_transaction:)
+  def initialize(user, signed_transaction:, signed_renewal_info: nil)
     @user = user
     @signed_transaction = signed_transaction
+    @signed_renewal_info = signed_renewal_info
   end
 
   def run
@@ -34,12 +36,21 @@ class StoreSubscription::Claim
   end
 
   def state
-    @state ||= from_store || AppStore::SubscriptionState.new(transaction: transaction)
+    @state ||= from_store || AppStore::SubscriptionState.new(transaction: transaction, renewal: renewal)
   end
 
   def transaction
     @transaction ||= AppStore::SignedPayload.decode(@signed_transaction).tap do |claims|
       raise Invalid, "The transaction is not a subscription of a Feedbin app." unless claims["originalTransactionId"] && self.class.bundle_ids.include?(claims["bundleId"])
+    end
+  rescue AppStore::SignedPayload::Invalid => error
+    raise Invalid, error.message
+  end
+
+  def renewal
+    return nil if @signed_renewal_info.blank?
+    @renewal ||= AppStore::SignedPayload.decode(@signed_renewal_info).tap do |claims|
+      raise Invalid, "The renewal info is not this subscription's." unless claims["originalTransactionId"] == transaction["originalTransactionId"]
     end
   rescue AppStore::SignedPayload::Invalid => error
     raise Invalid, error.message
