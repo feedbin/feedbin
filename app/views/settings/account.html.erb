@@ -62,6 +62,8 @@
       <p><strong>Your <%= store_name(renewing).delete_prefix("the ") %> subscription keeps renewing.</strong> Canceling your account doesn’t cancel it: <%= store_name(renewing) %> will go on charging you until you cancel it in <%= store_name(renewing) %>’s subscription settings. Cancel it there first.</p>
     </div>
     <p class="mb-4">All of your data will be deleted. You will receive a confirmation email with your feed subscriptions attached. <strong>You cannot undo this</strong>.</p>
+  <% elsif (store = @user.billing_subscription) && (store.active? || store.grace?) %>
+    <p class="mb-4">Your <%= store_name(store).delete_prefix("the ") %> subscription won’t renew, and canceling your account doesn’t refund the time left on it. All of your data will be deleted. You will receive a confirmation email with your feed subscriptions attached. <strong>You cannot undo this</strong>.</p>
   <% else %>
     <p class="mb-4">Canceling your account will end your subscription immediately. All of your data will be deleted. You will receive a confirmation email with your feed subscriptions attached. <strong>You cannot undo this</strong>.</p>
   <% end %>

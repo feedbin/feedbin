@@ -44,6 +44,8 @@ class SettingsControllerTest < ActionController::TestCase
     user.billing_subscription.update!(auto_renew: false)
     get :account
     assert_select "[data-store-warning]", count: 0
+    assert_includes response.body, "App Store subscription won’t renew"
+    refute_includes response.body, "will end your subscription immediately"
   ensure
     StripeMock.stop
   end
