@@ -1,3 +1,5 @@
+require "open3"
+
 # The App Store Server API, for the two things only Apple can say or do: a
 # subscription's state now, and which account token it carries.
 module AppStore
@@ -15,6 +17,16 @@ module AppStore
       "production" => "https://api.storekit.itunes.apple.com",
       "sandbox" => "https://api.storekit-sandbox.itunes.apple.com"
     }.freeze
+
+    # APPLE_STORE_KEY is the key's file, or, on a development Mac,
+    # "keychain:<service>": a login Keychain item holding the file base64'd.
+    def self.private_key
+      source = ENV["APPLE_STORE_KEY"]
+      return File.read(source) unless Rails.env.development? && source.start_with?("keychain:")
+      encoded, status = Open3.capture2("security", "find-generic-password", "-s", source.delete_prefix("keychain:"), "-w")
+      raise Error.new(0, "The Keychain has no #{source.delete_prefix("keychain:")} item.") unless status.success?
+      Base64.decode64(encoded)
+    end
 
     def self.configured?
       %w[APPLE_STORE_KEY APPLE_STORE_KEY_ID APPLE_STORE_ISSUER_ID].all? { ENV[_1].present? }
@@ -84,7 +96,7 @@ module AppStore
     end
 
     def token
-      key = OpenSSL::PKey.read(File.read(ENV["APPLE_STORE_KEY"]))
+      key = OpenSSL::PKey.read(self.class.private_key)
       now = Time.now.utc.to_i
       payload = {iss: ENV["APPLE_STORE_ISSUER_ID"], iat: now, exp: now + 300, aud: "appstoreconnect-v1", bid: @bundle_id}
       JWT.encode(payload, key, "ES256", {alg: "ES256", kid: ENV["APPLE_STORE_KEY_ID"], typ: "JWT"})
