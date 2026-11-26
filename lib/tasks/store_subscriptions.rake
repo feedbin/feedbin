@@ -51,6 +51,21 @@ namespace :store_subscriptions do
     puts user.id
   end
 
+  desc "Development only: puts purchase-test-other@example.com on a fresh trial, for a subscription that pays for another account, and prints its id. Run after test_account, which clears Xcode's rows."
+  task test_other_account: :environment do
+    abort "Only on a development server." unless Rails.env.development?
+    trial = Plan.find_by_stripe_id!("trial")
+    user = User.find_or_initialize_by(email: "purchase-test-other@example.com")
+    if user.new_record?
+      password = SecureRandom.hex
+      user.assign_attributes(password: password, password_confirmation: password, api_v3: "1", plan: trial)
+      user.update_auth_token = true
+      user.save!
+    end
+    user.update_columns(plan_id: trial.id, suspended: false, expires_at: 30.days.from_now)
+    puts user.id
+  end
+
   desc "Development only: what the server holds for purchase-test@example.com."
   task test_account_status: :environment do
     abort "Only on a development server." unless Rails.env.development?
