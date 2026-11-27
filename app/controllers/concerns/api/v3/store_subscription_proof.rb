@@ -31,13 +31,14 @@ module Api
           errors: [{pointer: "/signed_transaction", code: "invalid_value", detail: error.message}]
       end
 
-      # Names the other account only as far as its owner would recognise it.
+      # Names the other account by its email: whoever holds the store account
+      # paying for it is its owner, or shares the device with them.
       def render_owned_by_another_account(error)
         subscription = error.subscription
         render_problem :conflict, "store_subscription_owned",
           title: "Subscription belongs to another account",
           detail: "This store account's subscription pays for another Feedbin account.",
-          owner: {email_hint: EmailHint.new(subscription.user.email).to_s},
+          owner: {email: subscription.user.email},
           movable: !subscription.moved_at&.after?(StoreSubscription::MOVE_INTERVAL.ago),
           movable_at: subscription.movable_at&.utc&.iso8601
       end

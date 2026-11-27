@@ -114,7 +114,7 @@ class ApiV3StoreSubscriptionsTest < ActionDispatch::IntegrationTest
     assert_response :conflict
     body = JSON.parse(response.body)
     assert_equal "store_subscription_owned", body["code"]
-    assert_equal "t•••@example.com", body["owner"]["email_hint"]
+    assert_equal @other.email, body["owner"]["email"]
     assert_equal true, body["movable"]
     assert_equal @other, StoreSubscription.sole.user
     assert @user.reload.suspended
