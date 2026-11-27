@@ -48,6 +48,7 @@ namespace :store_subscriptions do
     owners.each(&:sync_store_plan)
     AppStoreNotification.where(user_id: user.id).delete_all
     user.update_columns(plan_id: trial.id, suspended: false, expires_at: 30.days.from_now)
+    ensure_stripe_customer(user)
     puts user.id
   end
 
@@ -63,6 +64,7 @@ namespace :store_subscriptions do
       user.save!
     end
     user.update_columns(plan_id: trial.id, suspended: false, expires_at: 30.days.from_now)
+    ensure_stripe_customer(user)
     puts user.id
   end
 
@@ -103,5 +105,14 @@ namespace :store_subscriptions do
       end
       sleep every
     end
+  end
+
+  # A plan change goes to Stripe once Stripe is set up (STRIPE_API_KEY), and an
+  # account made before then has no customer there, so a purchase couldn't
+  # change its plan. Made as an account is (User#create_customer), in Stripe's
+  # test mode on a development server.
+  def ensure_stripe_customer(user)
+    return if user.customer_id.present? || ENV["STRIPE_API_KEY"].blank?
+    user.update_column(:customer_id, Customer.create(user.email, user.plan.stripe_id, user.trial_end).id)
   end
 end
