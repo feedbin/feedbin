@@ -175,6 +175,7 @@ Rails.application.routes.draw do
           scope module: :account do
             resources :store_subscriptions, only: :create
             resources :store_subscription_transfers, only: :create
+            resources :payments, only: :index
           end
         end
         resources :collections, only: :index do

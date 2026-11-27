@@ -29,7 +29,7 @@ module ApiDocs
   end
 
   # Apple signs what an app presents, and Stripe holds the web plan it
-  # replaces; the examples take both as read.
+  # replaces; the examples take both as read, and don't ask Apple.
   presented = ->(held_by_another_account: false) {
     ->(request) {
       transaction = {"originalTransactionId" => "2000000712345678", "bundleId" => "com.feedbin.feedbin.app", "productId" => "yearly_pro_v1",
@@ -40,12 +40,31 @@ module ApiDocs
           User.insert!({id: 2, email: "another@example.com", password_digest: "x", plan_id: Plan.find_by!(stripe_id: "trial").id, price_tier: 3})
           StoreSubscription.record(AppStore::SubscriptionState.new(transaction: transaction), user: User.find(2))
         end
-        AppStore::SignedPayload.stub(:decode, transaction) { request.call }
+        # Apple isn't asked, whatever key this machine's environment names.
+        AppStore::Api.stub(:configured?, false) do
+          AppStore::SignedPayload.stub(:decode, transaction) { request.call }
+        end
       end
     }
   }
   scenario "account/store_subscriptions", around: presented.call
   scenario "account/store_subscription_transfers", around: presented.call(held_by_another_account: true)
+
+  # A year of the App Store's subscription, renewed once, after a card
+  # payment on the web.
+  paid = -> {
+    user = World.current_user
+    user.update_columns(customer_id: "cus_docs")
+    BillingEvent.create!(info: {"type" => "charge.succeeded", "id" => "evt_docs", "data" => {"object" => {
+      "object" => "charge", "customer" => "cus_docs", "amount" => 700, "currency" => "usd", "created" => (NOW - 400.days).to_i
+    }}})
+    [NOW - 365.days, NOW - 2.days].each do |paid_at|
+      AppStoreNotification.create!(user: user, original_transaction_id: "2000000712345678", notification_id: SecureRandom.uuid,
+        notification_type: "DID_RENEW", version: "2.0", processed_at: paid_at,
+        data: {"data" => {"signedTransactionInfo" => {"productId" => "yearly_pro_v1", "price" => 70_000, "currency" => "USD", "purchaseDate" => paid_at.to_i * 1_000}}})
+    end
+  }
+  scenario("account/payments") { paid.call }
 
   scenario "imports/create", request: ->(_source) {
     {content_type: "text/x-opml", body: <<~OPML}
@@ -94,6 +113,7 @@ module ApiDocs
   object "custom-share-service", "/custom_share_services", pick: "data/0"
   object "newsletter-address", "/newsletters/addresses", pick: "data/1"
   object "newsletter-sender", "/newsletters/senders", pick: "data/0"
+  object("payment", "/account/payments", pick: "data/0") { paid.call }
   object "playlist", "/playlists", pick: "data/0"
   object "saved-search", "/saved_searches", pick: "data/0"
   object "subscription", "/subscriptions/525?expand=feed,tags"
