@@ -499,6 +499,7 @@ Rails.application.routes.draw do
         end
       end
       resources :deleted_users, only: [:show]
+      resource :app_store_order, only: [:show]
       resources :feeds, only: [:index]
     end
   end

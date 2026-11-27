@@ -75,6 +75,18 @@ module AppStore
       payloads
     end
 
+    # The transactions an order paid for, as the receipt Apple emails a
+    # customer names it (an order ID such as MK5TTTVWJH), or none when this app
+    # has no such order. Apple keeps orders only in production.
+    def order_transactions(order_id)
+      response = client.get("#{@host}/inApps/v1/lookup/#{ERB::Util.url_encode(order_id)}")
+      return [] if [400, 404].include?(response.status.to_i)
+      raise Error.new(response.status.to_i, response.body) unless response.status.success?
+      body = response.parse
+      return [] unless body["status"] == 0
+      Array(body["signedTransactions"]).map { SignedPayload.read(_1) }
+    end
+
     # Whether Apple takes the key: asks about a transaction that doesn't exist,
     # which a good key is told (404) and a bad one is refused for (401).
     def accepted?

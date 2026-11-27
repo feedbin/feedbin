@@ -1,0 +1,59 @@
+<%= render Settings::H1Component.new do %>
+  App Store Order
+<% end %>
+<%= render Settings::SubtitleComponent.new do %>
+  The order ID is on the receipt Apple emails the customer. <%= link_to "All customers", admin_users_path %>
+<% end %>
+
+<div class="mb-8">
+  <%= render "form", value: @order&.id %>
+</div>
+
+<% if @error %>
+  <p class="mb-14 text-red-600">Apple couldn’t be asked: <%= @error.message %></p>
+<% elsif @order && !@order.found? %>
+  <p class="mb-14 text-500">No Feedbin app has an order <%= @order.id %>.</p>
+<% elsif @order %>
+  <% users = @order.users.to_a %>
+  <% deleted_users = @order.deleted_users.to_a %>
+
+  <%= render Settings::ControlGroupComponent.new class: "mb-8" do |group| %>
+    <% group.header do %>
+      Pays for
+    <% end %>
+    <% users.each do |user| %>
+      <% group.item do %>
+        <%= render partial: "admin/users/user", locals: {user: user} %>
+      <% end %>
+    <% end %>
+    <% deleted_users.each do |user| %>
+      <% group.item do %>
+        <%= render partial: "admin/users/user", locals: {user: user} %>
+      <% end %>
+    <% end %>
+    <% if users.empty? && deleted_users.empty? %>
+      <% group.item do %>
+        <%= render partial: "admin/users/fact", locals: {title: "No account", value: "Not recorded on this server"} %>
+      <% end %>
+    <% end %>
+  <% end %>
+
+  <%= render Settings::ControlGroupComponent.new class: "mb-14" do |group| %>
+    <% group.header do %>
+      Transactions
+    <% end %>
+    <% @order.transactions.each do |transaction| %>
+      <% group.item do %>
+        <%= render partial: "admin/users/fact", locals: {
+          title: transaction["productId"],
+          description: [
+            ("Bought #{Time.at(transaction["purchaseDate"] / 1000).to_formatted_s(:date)}" if transaction["purchaseDate"]),
+            ("ends #{Time.at(transaction["expiresDate"] / 1000).to_formatted_s(:date)}" if transaction["expiresDate"]),
+            ("refunded #{Time.at(transaction["revocationDate"] / 1000).to_formatted_s(:date)}" if transaction["revocationDate"])
+          ].compact.join(" · "),
+          value: transaction["originalTransactionId"]
+        } %>
+      <% end %>
+    <% end %>
+  <% end %>
+<% end %>

@@ -73,6 +73,22 @@ class AppStore::ApiTest < ActiveSupport::TestCase
 
   private
 
+  test "an order's transactions come from Apple's lookup of its ID" do
+    stub_request(:get, "https://api.storekit-sandbox.itunes.apple.com/inApps/v1/lookup/MK5TTTVWJH").to_return(headers: json, body: {
+      status: 0, signedTransactions: [unsigned(apple_transaction(id: "7000"))]
+    }.to_json)
+
+    transactions = with_environment(@environment) { @api.order_transactions("MK5TTTVWJH") }
+
+    assert_equal ["7000"], transactions.map { _1["originalTransactionId"] }
+  end
+
+  test "an order the app doesn't have has no transactions" do
+    stub_request(:get, "https://api.storekit-sandbox.itunes.apple.com/inApps/v1/lookup/NOPE").to_return(headers: json, body: {status: 1}.to_json)
+
+    assert_empty with_environment(@environment) { @api.order_transactions("NOPE") }
+  end
+
   def json = {"Content-Type" => "application/json"}
 
   def with_environment(values)
