@@ -32,14 +32,15 @@ class ImportTest < ActiveSupport::TestCase
     assert_equal ["News, Sports", "Daily"], Array(import.import_items.first.details[:tag])
   end
 
-  test "tags the feed with the folder it came from, comma and all" do
+  test "a folder named with a comma tags the feed with each name, as a comma separates tags everywhere" do
     import = @user.imports.create!(filename: "subscriptions.opml", xml: opml("News, Sports"))
     item = import.import_items.first
     stub_request_file("atom.xml", item.details[:xml_url])
 
     FeedImporter.new.perform(item.id)
 
-    assert_equal ["News, Sports"], @user.reload.feed_tags.map(&:name)
+    assert_equal ["News", "Sports"], @user.reload.feed_tags.map(&:name).sort
+    assert_not Tag.exists?(name: "News, Sports")
   end
 
   private
