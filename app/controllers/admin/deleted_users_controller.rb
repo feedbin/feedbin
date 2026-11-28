@@ -3,7 +3,7 @@ class Admin::DeletedUsersController < Admin::ApplicationController
 
   # What a closed account left behind that a store may still be billing.
   def show
-    render layout: "settings"
+    render Admin::DeletedUsers::ShowView.new(deleted_user: @deleted_user), layout: "settings"
   end
 
   private

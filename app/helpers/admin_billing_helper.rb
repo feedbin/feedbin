@@ -37,10 +37,6 @@ module AdminBillingHelper
     )
   end
 
-  def summary_dot(summary)
-    tag.span(class: "block rounded-full h-[8px] w-[8px] #{TONES.fetch(summary.tone)}")
-  end
-
   # A store subscription in a line: where it stands and its next date.
   def store_subscription_standing(subscription)
     date = subscription.expires_at&.to_formatted_s(:date)

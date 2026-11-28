@@ -8,6 +8,7 @@ class Oauth::RegistrationsController < Oauth::BaseController
 
   def new
     @user = User.new
+    render_page Oauth::Registrations::NewView.new(user: @user)
   end
 
   def create
@@ -19,7 +20,7 @@ class Oauth::RegistrationsController < Oauth::BaseController
       authorize_once(@application)
       redirect_to oauth_authorization_path(authorization_params)
     else
-      render :new, status: :unprocessable_content
+      render_page Oauth::Registrations::NewView.new(user: @user), status: :unprocessable_content
     end
   end
 

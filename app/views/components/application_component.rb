@@ -18,6 +18,7 @@ class ApplicationComponent < Phlex::HTML
   include Phlex::Rails::Helpers::LabelTag
   include Phlex::Rails::Helpers::CollectionCheckBoxes
   include Phlex::Rails::Helpers::PasswordFieldTag
+  include Phlex::Rails::Helpers::EmailFieldTag
   include Phlex::Rails::Helpers::Truncate
   include Phlex::Rails::Helpers::ImageTag
   include Phlex::Rails::Helpers::AssetPath

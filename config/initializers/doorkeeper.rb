@@ -2,7 +2,7 @@ Doorkeeper.configure do
   orm :active_record
 
   # Skips ApplicationController's sign-in redirect: the authorize page signs
-  # visitors in itself, and renders layouts/oauth_page from its own views.
+  # visitors in itself. Its views are Oauth::AuthorizationsController's.
   base_controller "Oauth::BaseController"
 
   resource_owner_authenticator { oauth_resource_owner }

@@ -208,6 +208,7 @@ Rails.application.routes.draw do
   root to: "site#index"
 
   use_doorkeeper do
+    controllers authorizations: "oauth/authorizations"
     skip_controllers :applications, :authorized_applications, :token_info
   end
   resource :session, only: :destroy, module: :oauth, path: "oauth/session", as: :oauth_session

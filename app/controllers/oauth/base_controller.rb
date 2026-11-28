@@ -10,6 +10,13 @@ class Oauth::BaseController < ApplicationController
 
   private
 
+  # The sign-in and sign-up pages: a view in Oauth::PageComponent's frame,
+  # following the device's light or dark appearance.
+  def render_page(view, **options)
+    @class = "theme-auto"
+    render view, layout: "application", **options
+  end
+
   # Doorkeeper's resource_owner_authenticator. Nil renders the page signed out.
   def oauth_resource_owner
     if signed_in?

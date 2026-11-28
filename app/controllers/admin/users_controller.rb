@@ -23,7 +23,7 @@ class Admin::UsersController < Admin::ApplicationController
 
   # What the account pays, who it pays, and what the stores have said of it.
   def show
-    render layout: "settings"
+    render Admin::Users::ShowView.new(customer: @customer), layout: "settings"
   end
 
   def destroy
