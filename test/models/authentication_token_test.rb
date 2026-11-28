@@ -36,12 +36,14 @@ class AuthenticationTokenTest < ActiveSupport::TestCase
   end
 
   test "title combines token with NEWSLETTER_ADDRESS_HOST" do
+    original = ENV["NEWSLETTER_ADDRESS_HOST"]
     ENV["NEWSLETTER_ADDRESS_HOST"] = "newsletters.example.com"
     begin
       token = @user.authentication_tokens.create!(purpose: :newsletters)
       assert_equal "#{token.token}@newsletters.example.com", token.title
     ensure
-      ENV.delete("NEWSLETTER_ADDRESS_HOST")
+      # Restored, not deleted: .env.test sets it, and later tests read it.
+      ENV["NEWSLETTER_ADDRESS_HOST"] = original
     end
   end
 
