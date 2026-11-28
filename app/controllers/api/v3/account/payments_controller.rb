@@ -14,9 +14,9 @@ module Api
 
         private
 
-        # Receipts are the website's: the API's host without its api. prefix.
+        # Receipts are the website's: the API's domain without its api subdomain.
         def receipt_host
-          request.host.delete_prefix("api.")
+          request.domain
         end
 
         # A lapsed account can still see what it paid.
