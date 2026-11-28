@@ -19,6 +19,12 @@ class AppStore::ApiTest < ActiveSupport::TestCase
     with_environment(@environment.merge("APPLE_STORE_KEY_ID" => nil)) { assert_not AppStore::Api.configured? }
   end
 
+  test "the key is read from its file or given as itself" do
+    key = File.read(@key_file.path)
+    with_environment(@environment) { assert_equal key, AppStore::Api.private_key }
+    with_environment(@environment.merge("APPLE_STORE_KEY" => key)) { assert_equal key, AppStore::Api.private_key }
+  end
+
   test "the notifications Apple sent are read page by page, signed as the app it asks for" do
     first = stub_request(:post, HISTORY).with(body: hash_including("startDate"))
       .to_return(headers: json, body: {notificationHistory: [{signedPayload: "one"}, {signedPayload: "two"}], hasMore: true, paginationToken: "next page"}.to_json)

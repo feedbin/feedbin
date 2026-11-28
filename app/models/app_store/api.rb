@@ -1,5 +1,3 @@
-require "open3"
-
 # The App Store Server API, for the two things only Apple can say or do: a
 # subscription's state now, and which account token it carries.
 module AppStore
@@ -18,14 +16,11 @@ module AppStore
       "sandbox" => "https://api.storekit-sandbox.itunes.apple.com"
     }.freeze
 
-    # APPLE_STORE_KEY is the key's file, or, on a development Mac,
-    # "keychain:<service>": a login Keychain item holding the file base64'd.
+    # APPLE_STORE_KEY is the key itself (the .p8 file's contents) or the
+    # path to its file.
     def self.private_key
-      source = ENV["APPLE_STORE_KEY"]
-      return File.read(source) unless Rails.env.development? && source.start_with?("keychain:")
-      encoded, status = Open3.capture2("security", "find-generic-password", "-s", source.delete_prefix("keychain:"), "-w")
-      raise Error.new(0, "The Keychain has no #{source.delete_prefix("keychain:")} item.") unless status.success?
-      Base64.decode64(encoded)
+      key = ENV["APPLE_STORE_KEY"]
+      key.include?("-----BEGIN") ? key : File.read(key)
     end
 
     def self.configured?
