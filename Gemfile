@@ -25,7 +25,7 @@ gem "librato-metrics", github: "feedbin/librato-metrics", branch: "feedbin"
 gem "librato-rails",   github: "feedbin/librato-rails",   branch: "feedbin"
 
 gem "activerecord-import"
-gem "addressable", require: "addressable/uri"
+gem "addressable", require: ["addressable/uri", "addressable/template"]
 gem "apnotic"
 gem "autoprefixer-rails"
 gem "bcrypt"

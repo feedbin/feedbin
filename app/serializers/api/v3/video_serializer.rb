@@ -3,6 +3,7 @@ module Api
     # channel and channel_image may be nil.
     class VideoSerializer
       POSTER_SIZES = %w[maxres standard high medium default].freeze
+      WATCH_URL = Addressable::Template.new("https://youtu.be/{id}")
 
       def initialize(video, channel: nil, channel_image: nil)
         @video = video
@@ -15,7 +16,7 @@ module Api
           object: "video",
           provider: "youtube",
           id: @video.provider_id,
-          url: "https://youtu.be/#{@video.provider_id}",
+          url: WATCH_URL.expand(id: @video.provider_id).to_s,
           title: @video.data.safe_dig("snippet", "title"),
           duration_in_seconds: @video.duration_in_seconds,
           live: @video.live_broadcast_content || "none",

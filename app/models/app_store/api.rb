@@ -12,9 +12,14 @@ module AppStore
     end
 
     HOSTS = {
-      "production" => "https://api.storekit.itunes.apple.com",
-      "sandbox" => "https://api.storekit-sandbox.itunes.apple.com"
+      "production" => "api.storekit.itunes.apple.com",
+      "sandbox" => "api.storekit-sandbox.itunes.apple.com"
     }.freeze
+
+    SUBSCRIPTION = Addressable::Template.new("https://{host}/inApps/v1/subscriptions/{transaction_id}")
+    NOTIFICATION_HISTORY = Addressable::Template.new("https://{host}/inApps/v1/notifications/history{?paginationToken}")
+    ORDER_LOOKUP = Addressable::Template.new("https://{host}/inApps/v1/lookup/{order_id}")
+    APP_ACCOUNT_TOKEN = Addressable::Template.new("https://{host}/inApps/v1/transactions/{transaction_id}/appAccountToken")
 
     # APPLE_STORE_KEY is the key itself (the .p8 file's contents) or the
     # path to its file.
@@ -35,7 +40,7 @@ module AppStore
     # The subscription's state as Apple has it now, or nil when Apple doesn't
     # know the transaction in this environment.
     def subscription_state(original_transaction_id)
-      response = client.get("#{@host}/inApps/v1/subscriptions/#{original_transaction_id}")
+      response = client.get(url(SUBSCRIPTION, transaction_id: original_transaction_id))
       return nil if response.status.to_i == 404
       raise Error.new(response.status.to_i, response.body) unless response.status.success?
 
@@ -58,9 +63,7 @@ module AppStore
       payloads = []
       token = nil
       loop do
-        url = "#{@host}/inApps/v1/notifications/history"
-        url += "?paginationToken=#{CGI.escape(token)}" if token
-        response = client.post(url, json: {startDate: (since.to_f * 1000).to_i, endDate: (upto.to_f * 1000).to_i})
+        response = client.post(url(NOTIFICATION_HISTORY, paginationToken: token), json: {startDate: (since.to_f * 1000).to_i, endDate: (upto.to_f * 1000).to_i})
         raise Error.new(response.status.to_i, response.body) unless response.status.success?
         page = response.parse
         payloads.concat(Array(page["notificationHistory"]).filter_map { _1["signedPayload"] })
@@ -74,7 +77,7 @@ module AppStore
     # customer names it (an order ID such as MK5TTTVWJH), or none when this app
     # has no such order. Apple keeps orders only in production.
     def order_transactions(order_id)
-      response = client.get("#{@host}/inApps/v1/lookup/#{ERB::Util.url_encode(order_id)}")
+      response = client.get(url(ORDER_LOOKUP, order_id: order_id))
       return [] if [400, 404].include?(response.status.to_i)
       raise Error.new(response.status.to_i, response.body) unless response.status.success?
       body = response.parse
@@ -85,18 +88,22 @@ module AppStore
     # Whether Apple takes the key: asks about a transaction that doesn't exist,
     # which a good key is told (404) and a bad one is refused for (401).
     def accepted?
-      [200, 400, 404].include?(client.get("#{@host}/inApps/v1/subscriptions/0").status.to_i)
+      [200, 400, 404].include?(client.get(url(SUBSCRIPTION, transaction_id: 0)).status.to_i)
     end
 
     # Replaces the account token Apple stamps on the subscription's
     # transactions, so its notifications name the account that now holds it.
     def set_app_account_token(original_transaction_id, token)
-      response = client.put("#{@host}/inApps/v1/transactions/#{original_transaction_id}/appAccountToken", json: {appAccountToken: token})
+      response = client.put(url(APP_ACCOUNT_TOKEN, transaction_id: original_transaction_id), json: {appAccountToken: token})
       raise Error.new(response.status.to_i, response.body) unless response.status.success?
       true
     end
 
     private
+
+    def url(template, **values)
+      template.expand(host: @host, **values).to_s
+    end
 
     def client
       HTTP.timeout(write: 5, connect: 5, read: 10).auth("Bearer #{token}")

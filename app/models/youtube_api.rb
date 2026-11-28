@@ -6,6 +6,7 @@
 # limits or when they reset: a refused request costs no quota, so asking again
 # later is free.
 class YoutubeApi
+  ITEMS = Addressable::Template.new("https://www.googleapis.com/youtube/v3/{type}")
   # Named for the job these keys were first written by.
   PAUSE_KEY = "HarvestEmbeds-paused"
   # How many pauses in a row; a successful request clears it.
@@ -33,7 +34,7 @@ class YoutubeApi
       return [] if ids.empty?
 
       response = HTTP.timeout(write: 5, connect: 5, read: 10)
-        .get("https://www.googleapis.com/youtube/v3/#{type}", params: {key: ENV["YOUTUBE_KEY"], part:, id: ids.join(",")})
+        .get(ITEMS.expand(type: type).to_s, params: {key: ENV["YOUTUBE_KEY"], part:, id: ids.join(",")})
       body = response.to_s
 
       if response.status.success?
