@@ -47,6 +47,18 @@ module StoreSubscriptionHelper
     unsigned({"notificationType" => type, "subtype" => subtype, "notificationUUID" => SecureRandom.uuid, "version" => "2.0", "signedDate" => milliseconds(Time.now), "data" => data}.compact)
   end
 
+  # A notification as the server keeps it, credited to an account or to nobody.
+  def notify(user_id, type, id:, signed: Time.now, status: nil, **transaction)
+    AppStoreNotification.create!(
+      user_id: user_id, original_transaction_id: id, notification_id: SecureRandom.uuid, notification_type: type, version: "2.0",
+      data: {"notificationType" => type, "signedDate" => milliseconds(signed), "data" => {
+        "bundleId" => BUNDLE_ID, "environment" => "Production", "status" => status,
+        "signedTransactionInfo" => apple_transaction(id: id, signed: signed, **transaction),
+        "signedRenewalInfo" => apple_renewal(signed: signed)
+      }}
+    )
+  end
+
   # The mailer methods queued for later delivery.
   def queued_mail
     Sidekiq::Worker.jobs.select { _1["wrapped"].to_s == "ActionMailer::MailDeliveryJob" }.map { _1["args"].first["arguments"][1] }

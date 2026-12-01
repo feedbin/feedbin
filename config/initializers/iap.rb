@@ -21,9 +21,7 @@ Feedbin::Application.config.iap_endpoint = {
   sandbox: "https://sandbox.itunes.apple.com/verifyReceipt"
 }
 
-# The apps whose subscriptions an account may present. A notification says
-# which one it is for; Apple's API is asked as that app.
-Feedbin::Application.config.app_store_bundle_ids = ENV.fetch(
-  "APPLE_STORE_BUNDLE_IDS",
-  "com.feedbin.feedbin.app,com.feedbininc.Feedbin,com.feedbininc.FeedbinReflex,com.feedbin.Podcast"
-).split(",").map(&:strip)
+# The apps whose subscriptions an account may present, as APPLE_STORE_BUNDLE_IDS lists their bundle ids, with
+# commas between. A notification says which one it is for; Apple's API is asked as that app. With none
+# listed no app's purchases are taken.
+Feedbin::Application.config.app_store_bundle_ids = ENV.fetch("APPLE_STORE_BUNDLE_IDS", "").split(",").map(&:strip).compact_blank

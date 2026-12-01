@@ -105,17 +105,4 @@ class StoreSubscription::BackfillTest < ActiveSupport::TestCase
     assert StoreSubscription.sole.active?
     api.verify
   end
-
-  private
-
-  def notify(user_id, type, id:, signed: Time.now, status: nil, **transaction)
-    AppStoreNotification.create!(
-      user_id: user_id, original_transaction_id: id, notification_id: SecureRandom.uuid, notification_type: type, version: "2.0",
-      data: {"notificationType" => type, "signedDate" => milliseconds(signed), "data" => {
-        "bundleId" => BUNDLE_ID, "environment" => "Production", "status" => status,
-        "signedTransactionInfo" => apple_transaction(id: id, signed: signed, **transaction),
-        "signedRenewalInfo" => apple_renewal(signed: signed)
-      }}
-    )
-  end
 end
