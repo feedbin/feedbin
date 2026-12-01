@@ -115,31 +115,8 @@ class ApiV3StoreSubscriptionsTest < ActionDispatch::IntegrationTest
     body = JSON.parse(response.body)
     assert_equal "store_subscription_owned", body["code"]
     assert_equal @other.email, body["owner"]["email"]
-    assert_equal true, body["movable"]
     assert_equal @other, StoreSubscription.sole.user
     assert @user.reload.suspended
-  end
-
-  test "it is moved when the account asks, once in thirty days" do
-    StoreSubscription.record(apple_state(id: "5000"), user: @other)
-
-    transfer apple_transaction(id: "5000")
-
-    assert_response :success
-    assert_equal "active", JSON.parse(response.body)["plan"]["status"]
-    assert_equal @user, StoreSubscription.sole.user
-    assert @other.reload.suspended
-    assert_includes queued_mail, "store_subscription_moved"
-
-    @token = token_for(@other)
-    present apple_transaction(id: "5000")
-    assert_response :conflict
-    assert_equal false, JSON.parse(response.body)["movable"]
-    assert_not_nil JSON.parse(response.body)["movable_at"]
-
-    transfer apple_transaction(id: "5000")
-    assert_response :conflict
-    assert_equal "store_subscription_moved_recently", JSON.parse(response.body)["code"]
   end
 
   test "an account paying on the web says so" do
@@ -195,12 +172,6 @@ class ApiV3StoreSubscriptionsTest < ActionDispatch::IntegrationTest
   def present(transaction)
     AppStore::SignedPayload.stub(:decode, transaction) do
       post "/v3/account/store_subscriptions", params: {store: "apple", signed_transaction: "signed"}.to_json, headers: json
-    end
-  end
-
-  def transfer(transaction)
-    AppStore::SignedPayload.stub(:decode, transaction) do
-      post "/v3/account/store_subscription_transfers", params: {store: "apple", signed_transaction: "signed"}.to_json, headers: json
     end
   end
 

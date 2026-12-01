@@ -51,9 +51,6 @@ module Admin
             if @subscription.renews_as
               group.item { render FactComponent.new(title: "Changes plan at renewal", value: @subscription.renews_as) }
             end
-            if @subscription.moved_at
-              group.item { render FactComponent.new(title: "Moved here from another account", value: @subscription.moved_at.to_formatted_s(:date)) }
-            end
           end
           if @customer.customer_id.present? && @source != "web"
             group.item do

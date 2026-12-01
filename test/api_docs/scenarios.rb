@@ -30,25 +30,17 @@ module ApiDocs
 
   # Apple signs what an app presents, and Stripe holds the web plan it
   # replaces; the examples take both as read, and don't ask Apple.
-  presented = ->(held_by_another_account: false) {
-    ->(request) {
-      transaction = {"originalTransactionId" => "2000000712345678", "bundleId" => "com.feedbin.feedbin.app", "productId" => "yearly_pro_v1",
-                     "expiresDate" => (NOW + 1.year).to_i * 1_000, "signedDate" => NOW.to_i * 1_000, "price" => 70_000, "currency" => "USD"}
-      customer = Struct.new(:id) { def update_plan(*) = true }.new("cus_docs")
-      Customer.stub(:retrieve, customer) do
-        if held_by_another_account
-          User.insert!({id: 2, email: "another@example.com", password_digest: "x", plan_id: Plan.find_by!(stripe_id: "trial").id, price_tier: 3})
-          StoreSubscription.record(AppStore::SubscriptionState.new(transaction: transaction), user: User.find(2))
-        end
-        # Apple isn't asked, whatever key this machine's environment names.
-        AppStore::Api.stub(:configured?, false) do
-          AppStore::SignedPayload.stub(:decode, transaction) { request.call }
-        end
+  scenario "account/store_subscriptions", around: ->(request) {
+    transaction = {"originalTransactionId" => "2000000712345678", "bundleId" => "com.feedbin.feedbin.app", "productId" => "yearly_pro_v1",
+                   "expiresDate" => (NOW + 1.year).to_i * 1_000, "signedDate" => NOW.to_i * 1_000, "price" => 70_000, "currency" => "USD"}
+    customer = Struct.new(:id) { def update_plan(*) = true }.new("cus_docs")
+    Customer.stub(:retrieve, customer) do
+      # Apple isn't asked, whatever key this machine's environment names.
+      AppStore::Api.stub(:configured?, false) do
+        AppStore::SignedPayload.stub(:decode, transaction) { request.call }
       end
-    }
+    end
   }
-  scenario "account/store_subscriptions", around: presented.call
-  scenario "account/store_subscription_transfers", around: presented.call(held_by_another_account: true)
 
   # A year of the App Store's subscription, renewed once, after a card
   # payment on the web.

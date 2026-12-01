@@ -55,11 +55,8 @@ class ApiV3ScopesTest < ActionDispatch::IntegrationTest
     assert_response :no_content
   end
 
-  test "third-party token cannot present or take a store subscription" do
+  test "third-party token cannot present a store subscription" do
     post "/v3/account/store_subscriptions", params: {store: "apple", signed_transaction: "abc"}, headers: bearer(@reader), as: :json
-    assert_insufficient_scope
-
-    post "/v3/account/store_subscription_transfers", params: {store: "apple", signed_transaction: "abc"}, headers: bearer(@reader), as: :json
     assert_insufficient_scope
   end
 

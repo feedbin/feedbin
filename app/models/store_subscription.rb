@@ -11,10 +11,6 @@ class StoreSubscription < ApplicationRecord
     end
   end
 
-  class MovedTooRecently < StandardError; end
-
-  MOVE_INTERVAL = 30.days
-
   PRODUCTS = {
     "yearly_v1"         => {plan: "app-subscription", period: "yearly"},
     "yearly_pro_v1"     => {plan: "app-subscription", period: "yearly"},
@@ -75,25 +71,6 @@ class StoreSubscription < ApplicationRecord
     return self if persisted? && !user_id_changed? && signed_at && state.signed_at && state.signed_at < signed_at
     update!(state.attributes)
     self
-  end
-
-  # Gives a live subscription to another account, at that account's asking.
-  def move_to(new_user)
-    raise MovedTooRecently if moved_at&.after?(MOVE_INTERVAL.ago)
-
-    previous_owner = user
-    transaction do
-      update!(user: new_user, moved_at: Time.current)
-      previous_owner.sync_store_plan
-      new_user.sync_store_plan
-    end
-    UserMailer.store_subscription_moved(previous_owner.id, store).deliver_later
-    AppStoreAccountTokenUpdate.perform_async(id) if apple?
-    self
-  end
-
-  def movable_at
-    moved_at && moved_at + MOVE_INTERVAL
   end
 
   def entitling?

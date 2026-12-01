@@ -65,12 +65,6 @@ class UserMailer < ApplicationMailer
     mail to: @email, subject: "[Feedbin] Account Closed"
   end
 
-  def store_subscription_moved(user_id, store)
-    @user = User.find(user_id)
-    @store = store
-    mail to: @user.email, subject: "[Feedbin] Your Subscription Moved to Another Account"
-  end
-
   def store_still_billing(email, store)
     @email = email
     @store = store

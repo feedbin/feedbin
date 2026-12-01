@@ -140,30 +140,6 @@ class StoreSubscriptionTest < ActiveSupport::TestCase
     assert_equal @trial, StoreSubscription.sole.user
   end
 
-  test "moving it pays for the new account, lapses the old one and writes to it" do
-    subscription = StoreSubscription.record(apple_state, user: @trial)
-
-    subscription.move_to(@other)
-
-    assert_equal ["store_subscription_moved"], queued_mail
-    assert_equal @other, subscription.reload.user
-    assert_equal plans(:app_subscription), @other.reload.plan
-    assert @trial.reload.suspended
-    assert_equal 1, AppStoreAccountTokenUpdate.jobs.size
-  end
-
-  test "it moves once in thirty days" do
-    subscription = StoreSubscription.record(apple_state, user: @trial)
-    subscription.move_to(@other)
-
-    assert_raises(StoreSubscription::MovedTooRecently) { subscription.move_to(@trial) }
-
-    travel 31.days do
-      subscription.move_to(@trial)
-      assert_equal @trial, subscription.reload.user
-    end
-  end
-
   test "a deleted account keeps a note of what still bills it" do
     StoreSubscription.record(apple_state(id: "2000"), user: @trial)
 
