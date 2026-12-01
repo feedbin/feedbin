@@ -85,6 +85,17 @@ class StoreSubscription::BackfillTest < ActiveSupport::TestCase
     assert_empty long_gone.reload.store_subscriptions
   end
 
+  test "a later notification kept with no account doesn't hide whose subscription it is" do
+    notify @user.id, "SUBSCRIBED", id: "1000", signed: 2.days.ago
+    notify nil, "DID_RENEW", id: "1000", signed: 1.day.ago, expires: 20.days.from_now
+
+    result = StoreSubscription::Backfill.new.run
+
+    assert_equal @user, StoreSubscription.sole.user
+    assert StoreSubscription.sole.active?
+    assert_equal 0, result.without_an_account
+  end
+
   test "an account on a store's plan that no store has billed would lapse" do
     stray = users(:timed)
     stray.update_columns(plan_id: plans(:app_subscription).id, suspended: false)

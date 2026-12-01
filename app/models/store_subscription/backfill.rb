@@ -1,6 +1,7 @@
 # Makes a StoreSubscription for every subscription the App Store's
 # notifications speak of, once, when this table is new. The account is the one
-# the latest notification was credited to. A subscription whose account is
+# the latest notification credited to anyone names: a later one kept with no
+# account says how it stands, not whose it is. A subscription whose account is
 # gone is noted on the deleted user instead: it has nobody to belong to.
 # Running it again makes nothing twice.
 #
@@ -25,13 +26,14 @@ class StoreSubscription::Backfill
       @progress&.call(index + 1, transaction_ids.size)
       next if StoreSubscription.exists?(store: :apple, external_id: external_id)
 
-      notification = latest(external_id)
-      user = User.find_by_id(notification.user_id)
+      notification = notifications(external_id).first
+      owner_id = notifications(external_id).where.not(user_id: nil).pick(:user_id)
+      user = User.find_by_id(owner_id)
 
       if user
         StoreSubscription.create!(current_state(notification).attributes.merge(store: :apple, external_id: external_id, user: user))
         result.created += 1
-      elsif notification.user_id && (deleted_user = DeletedUser.find_by(original_user_id: notification.user_id))
+      elsif owner_id && (deleted_user = DeletedUser.find_by(original_user_id: owner_id))
         # Ended or not: later news of it is then known to be a deleted account's, and not somebody paying
         # for nothing.
         product_id = notification.data.safe_dig("data", "signedTransactionInfo", "productId")
@@ -62,9 +64,10 @@ class StoreSubscription::Backfill
     @transaction_ids ||= AppStoreNotification.distinct.pluck(:original_transaction_id)
   end
 
-  def latest(external_id)
+  # The latest first.
+  def notifications(external_id)
     AppStoreNotification.where(original_transaction_id: external_id)
-      .order(Arel.sql("COALESCE((data->>'signedDate')::bigint, 0) DESC, id DESC")).first
+      .order(Arel.sql("COALESCE((data->>'signedDate')::bigint, 0) DESC, id DESC"))
   end
 
   def current_state(notification)
