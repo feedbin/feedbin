@@ -231,6 +231,8 @@ Rails.application.routes.draw do
     get :auto_sign_in, to: "site#auto_sign_in"
     get :onboarding, to: "onboarding#show"
     post "oauth/development_token", to: "oauth/development_tokens#create"
+    # Feeds to test the apps with: a basic auth one (feedbin / basic-auth).
+    get "dev/feeds/basic_auth", to: "development/feeds#basic_auth"
   end
 
   get :health_check, to: proc { |env| [200, {}, ["OK"]] }
