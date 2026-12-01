@@ -16,7 +16,7 @@ class ApiV3AccountTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     body = JSON.parse(response.body)
-    assert_equal %w[object id email created_at plan newsletter_address starred_feed_url settings], body.keys
+    assert_equal %w[object id email created_at plan newsletter_address starred_feed_url receipt_info settings], body.keys
     assert_equal ["account", @user.id, @user.email, @user.created_at.utc.iso8601], body.values_at("object", "id", "email", "created_at")
     assert_equal({"id" => "monthly", "name" => "Monthly", "status" => "active", "expires_at" => nil}, body["plan"].except("billing"))
     assert_equal "web", body["plan"]["billing"]["source"]
@@ -27,6 +27,40 @@ class ApiV3AccountTest < ActionDispatch::IntegrationTest
       "show_unread_count" => false, "sticky_full_content" => false, "starred_feed" => false
     }, body["settings"])
     assert_nil body["starred_feed_url"]
+    assert_nil body["receipt_info"]
+  end
+
+  test "reads and writes the receipt info the web's receipts print" do
+    @user.update!(receipt_info: "")
+    get "/v3/account", headers: bearer
+    assert_nil JSON.parse(response.body)["receipt_info"]
+
+    patch "/v3/account", params: {receipt_info: "Example GmbH\nVAT DE123456789"}.to_json, headers: json
+    assert_response :success
+    assert_equal "Example GmbH\nVAT DE123456789", JSON.parse(response.body)["receipt_info"]
+    assert_equal "Example GmbH\nVAT DE123456789", @user.reload.receipt_info
+
+    patch "/v3/account", params: {settings: {hide_updated: true}}.to_json, headers: json
+    assert_equal "Example GmbH\nVAT DE123456789", @user.reload.receipt_info
+
+    patch "/v3/account", params: {receipt_info: ""}.to_json, headers: json
+    assert_nil JSON.parse(response.body)["receipt_info"]
+    assert_nil @user.reload.receipt_info
+
+    @user.update!(receipt_info: "Example GmbH")
+    patch "/v3/account", params: {receipt_info: nil}.to_json, headers: json
+    assert_nil JSON.parse(response.body)["receipt_info"]
+    assert_nil @user.reload.receipt_info
+  end
+
+  test "refuses receipt info that isn't a string, and changes nothing with it" do
+    @user.update!(receipt_info: "Example GmbH")
+    patch "/v3/account", params: {receipt_info: 42, settings: {hide_updated: true}}.to_json, headers: json
+
+    assert_response :unprocessable_content
+    assert_equal "/receipt_info", JSON.parse(response.body)["errors"].first["pointer"]
+    assert_equal "Example GmbH", @user.reload.receipt_info
+    refute @user.setting_on?(:hide_updated)
   end
 
   test "reads the web's reading settings" do

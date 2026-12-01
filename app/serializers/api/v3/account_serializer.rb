@@ -36,6 +36,7 @@ module Api
           plan: plan,
           newsletter_address: @user.newsletter_address,
           starred_feed_url: starred_feed_url,
+          receipt_info: @user.receipt_info.presence,
           settings: settings
         }
       end

@@ -204,8 +204,11 @@ module ApplicationHelper
     pipeline.asset_proxy_url(url.to_s)
   end
 
+  # Feedbin's address on receipts, where BUSINESS_ADDRESS doesn't give another.
+  DEFAULT_BUSINESS_ADDRESS = "548 Market Street\nSan Francisco, CA 94104"
+
   def business_address(format = nil)
-    address = ENV["BUSINESS_ADDRESS"] || ""
+    address = ENV["BUSINESS_ADDRESS"].presence || DEFAULT_BUSINESS_ADDRESS
     address = address.split("\n")
     if format == :text
       address.join("\n")

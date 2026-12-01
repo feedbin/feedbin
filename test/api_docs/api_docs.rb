@@ -20,7 +20,8 @@ module ApiDocs
     "NEWSLETTER_ADDRESS_HOST" => "feedb.in",
     "PAGES_DOMAIN" => "pages.feedbin.com",
     "CAMO_HOST" => nil,
-    "CAMO_KEY" => nil
+    "CAMO_KEY" => nil,
+    "BUSINESS_ADDRESS" => nil
   }.freeze
 
   # per_source: run once per source, yielding it. request: overrides the front matter's request.

@@ -43,15 +43,21 @@ module ApiDocs
   }
 
   # A year of the App Store's subscription, renewed once, after a card
-  # payment on the web.
+  # payment on the web, with the invoice Stripe sent for it.
   paid = -> {
     user = World.current_user
     user.update_columns(customer_id: "cus_docs")
     BillingEvent.create!(info: {"type" => "charge.succeeded", "id" => "evt_docs", "data" => {"object" => {
-      "object" => "charge", "customer" => "cus_docs", "amount" => 700, "currency" => "usd", "created" => (NOW - 400.days).to_i
+      "object" => "charge", "id" => "ch_1Docs", "invoice" => "in_1Docs", "customer" => "cus_docs", "amount" => 700, "currency" => "usd", "created" => (NOW - 400.days).to_i
     }}})
-    [NOW - 365.days, NOW - 2.days].each do |paid_at|
-      AppStoreNotification.create!(user: user, original_transaction_id: "2000000712345678", notification_id: SecureRandom.uuid,
+    BillingEvent.create!(info: {"type" => "invoice.payment_succeeded", "id" => "evt_docs_invoice", "data" => {"object" => {
+      "object" => "invoice", "id" => "in_1Docs", "customer" => "cus_docs", "lines" => {"data" => [
+        {"object" => "line_item", "description" => "1 × Monthly (at $7.00 / month)", "plan" => {"id" => "basic-monthly-3"}}
+      ]}
+    }}})
+    # Apple's notifications have UUIDs; fixed ones keep the examples the same.
+    {NOW - 365.days => "6a1d7f2e-3b4c-4e5f-8a9b-0c1d2e3f4a5b", NOW - 2.days => "9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b"}.each do |paid_at, notification_id|
+      AppStoreNotification.create!(user: user, original_transaction_id: "2000000712345678", notification_id: notification_id,
         notification_type: "DID_RENEW", version: "2.0", processed_at: paid_at,
         data: {"data" => {"signedTransactionInfo" => {"productId" => "yearly_pro_v1", "price" => 70_000, "currency" => "USD", "purchaseDate" => paid_at.to_i * 1_000}}})
     end

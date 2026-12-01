@@ -1,4 +1,7 @@
 class BillingEvent < ApplicationRecord
+  # The events whose invoice has the items it was paid for.
+  INVOICE_EVENT_TYPES = %w[invoice.finalized invoice.paid invoice.payment_succeeded].freeze
+
   attr_accessor :details
 
   belongs_to :billable, polymorphic: true
@@ -148,6 +151,38 @@ class BillingEvent < ApplicationRecord
 
   def receipt_description
     ""
+  end
+
+  # The invoice number the receipt prints.
+  def receipt_number
+    event_object["invoice"] || event_object["id"]
+  end
+
+  # The paid invoices' items, {invoice id => Stripe's invoice lines}, of these
+  # charges, from the invoice's own events as Stripe sent them, so the charges'
+  # receipts can be described without asking Stripe for each invoice.
+  def self.invoice_lines_for(charges)
+    invoice_ids = charges.filter_map { it.event_object["invoice"] }.uniq
+    return {} if invoice_ids.empty?
+    where(event_type: INVOICE_EVENT_TYPES)
+      .where("info->'data'->'object'->>'id' IN (?)", invoice_ids)
+      .order(:id)
+      .each_with_object({}) do |event, lines|
+        items = event.event_object.safe_dig("lines", "data")
+        lines[event.event_object["id"]] = items if items.present?
+      end
+  end
+
+  # What the receipt's Description column says: a line for each of the
+  # invoice's items (lines: its Stripe invoice lines), else the charge's
+  # statement descriptor and description.
+  def receipt_item_description(lines)
+    text = if lines.present?
+      lines.map { |line| line["plan"] ? "Subscription to #{line["plan"]["id"]}" : line["description"] }.compact.join("\n")
+    else
+      [event_object["calculated_statement_descriptor"], event_object["description"]].join(" ")
+    end
+    text.strip.presence
   end
 
   def receipt_amount
