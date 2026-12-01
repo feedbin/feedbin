@@ -142,6 +142,17 @@ class ApiV3StoreSubscriptionsTest < ActionDispatch::IntegrationTest
     assert_equal "store_subscription_moved_recently", JSON.parse(response.body)["code"]
   end
 
+  test "a moved subscription that Apple says has ended pays for neither account" do
+    StoreSubscription.record(apple_state(id: "5000", signed: 1.hour.ago), user: @other)
+
+    transfer apple_transaction(id: "5000", expires: 1.day.ago)
+
+    assert_response :success
+    assert StoreSubscription.sole.expired?
+    assert @user.reload.suspended
+    assert @other.reload.suspended
+  end
+
   test "an account paying on the web says so" do
     @token = token_for(users(:ben))
 

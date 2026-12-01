@@ -15,13 +15,19 @@ module Api
           id: "#{kind}_#{@purchase.id}",
           source: (kind == "card") ? "web" : "apple",
           paid_at: @purchase.purchase_date.utc.iso8601,
-          price: {amount: format("%.2f", @purchase.receipt_amount), currency: @purchase.currency},
+          price: price,
           period: @purchase.receipt_description.to_s.downcase.presence_in(%w[monthly yearly]),
           receipt_url: receipt_url
         }
       end
 
       private
+
+      # None for an App Store payment from before Apple sent prices, of a product whose price isn't kept here.
+      def price
+        amount = @purchase.receipt_amount
+        amount && {amount: format("%.2f", amount), currency: @purchase.currency}
+      end
 
       def kind
         case @purchase

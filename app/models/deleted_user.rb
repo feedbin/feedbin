@@ -13,9 +13,10 @@ class DeletedUser < ApplicationRecord
   end
 
   # What Apple said of the account's subscriptions, before and since it closed.
+  # An account closed before its id was kept has only those of the subscriptions noted on it.
   def app_store_notifications
-    AppStoreNotification.where(user_id: original_user_id)
-      .or(AppStoreNotification.where(original_transaction_id: store_subscriptions.map { _1["external_id"] }))
+    noted = AppStoreNotification.where(original_transaction_id: store_subscriptions.map { _1["external_id"] })
+    original_user_id ? AppStoreNotification.where(user_id: original_user_id).or(noted) : noted
   end
 
   def stripe_url

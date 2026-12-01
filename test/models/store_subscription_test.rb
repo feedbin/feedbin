@@ -68,6 +68,25 @@ class StoreSubscriptionTest < ActiveSupport::TestCase
     assert_equal plans(:free), @trial.reload.plan
   end
 
+  test "an account paying for Feedbin and for podcasts is on Feedbin's plan, though the podcasts' runs longer" do
+    StoreSubscription.record(apple_state(id: "1000"), user: @trial)
+    StoreSubscription.record(apple_state(id: "2000", product: "yearly_podcast_v4", expires: 1.year.from_now), user: @trial)
+
+    assert_equal plans(:app_subscription), @trial.reload.plan
+  end
+
+  test "told of a new subscription twice at once, the second telling finds what the first made" do
+    StoreSubscription.record(apple_state, user: @trial)
+    unseen = Object.new
+    def unseen.find_by(*) = nil
+    looks = [unseen] # the second telling looked before the first had made the row
+
+    StoreSubscription.stub(:lock, -> { looks.shift || StoreSubscription.all.lock }) do
+      assert_equal StoreSubscription.sole, StoreSubscription.record(apple_state(expires: 2.months.from_now), user: @trial)
+    end
+    assert_in_delta 2.months.from_now, StoreSubscription.sole.expires_at, 1.minute
+  end
+
   test "grace keeps service and flags the payment" do
     StoreSubscription.record(apple_state, user: @trial)
     StoreSubscription.record(apple_state(expires: 1.minute.ago, renewal: {gracePeriodExpiresDate: milliseconds(10.days.from_now), isInBillingRetryPeriod: true}))

@@ -31,7 +31,7 @@ class StoreSubscription::Backfill
       if user
         StoreSubscription.create!(current_state(notification).attributes.merge(store: :apple, external_id: external_id, user: user))
         result.created += 1
-      elsif (deleted_user = DeletedUser.find_by(original_user_id: notification.user_id))
+      elsif notification.user_id && (deleted_user = DeletedUser.find_by(original_user_id: notification.user_id))
         # Ended or not: later news of it is then known to be a deleted account's, and not somebody paying
         # for nothing.
         product_id = notification.data.safe_dig("data", "signedTransactionInfo", "productId")

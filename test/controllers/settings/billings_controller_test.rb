@@ -41,6 +41,32 @@ class Settings::BillingsControllerTest < ActionController::TestCase
     StripeMock.stop
   end
 
+  test "an app subscriber whose subscription isn't recorded yet isn't told a period" do
+    start_stripe
+    user = users(:ann)
+    user.update_columns(plan_id: plans(:app_subscription).id, suspended: false)
+    login_as user
+    get :index
+    assert_response :success
+    assert_includes response.body, "In-App Subscription"
+    assert_not_includes response.body, "Feedbin Monthly"
+  ensure
+    StripeMock.stop
+  end
+
+  test "an app subscription to a product not known here says its price without a period" do
+    start_stripe
+    user = users(:ann)
+    StoreSubscription.record(apple_state(product: "quarterly_pro_v1", expires: Time.utc(2027, 1, 5)), user: user)
+    login_as user
+    get :index
+    assert_response :success
+    assert_includes response.body, "In-App Subscription"
+    assert_includes response.body, "$5.99 · Renews"
+  ensure
+    StripeMock.stop
+  end
+
   test "an app subscription that has ended says when, and one refunded says so" do
     start_stripe
     user = users(:ann)

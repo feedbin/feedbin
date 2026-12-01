@@ -6,7 +6,7 @@
   <% group.item do %>
     <%= render Settings::ControlRowComponent.new do |row| %>
       <% row.title do %>
-        <%= (subscription&.period == "yearly") ? "Feedbin Yearly" : "Feedbin Monthly" %>
+        <%= subscription&.period ? "Feedbin #{subscription.period.titleize}" : "In-App Subscription" %>
       <% end %>
       <% if subscription %>
         <% row.description { store_subscription_summary(subscription) } %>

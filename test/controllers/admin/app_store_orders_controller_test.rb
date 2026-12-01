@@ -60,6 +60,18 @@ class Admin::AppStoreOrdersControllerTest < ActionController::TestCase
     assert_includes response.body, "No Feedbin app has an order NOPE"
   end
 
+  test "Apple not answering in time says so" do
+    stub_request(:get, LOOKUP).to_timeout
+
+    login_as @admin
+    AppStore::Api.stub :private_key, @key do
+      get :show, params: {order_id: "MK5TTTVWJH"}
+    end
+
+    assert_response :success
+    assert_includes response.body, "Apple couldn’t be asked"
+  end
+
   teardown { StripeMock.stop }
 
   private

@@ -16,4 +16,11 @@ class DeletedUserTest < ActiveSupport::TestCase
   test "should get deleted?" do
     assert @deleted_user.deleted?
   end
+
+  test "an account closed before its id was kept isn't shown what Apple said of subscriptions nobody holds" do
+    long_gone = DeletedUser.create!(email: "long-gone@example.com")
+    AppStoreNotification.create!(original_transaction_id: "1000", notification_id: SecureRandom.uuid, notification_type: "DID_RENEW", version: "2.0", data: {})
+
+    assert_empty long_gone.app_store_notifications
+  end
 end

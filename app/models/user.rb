@@ -598,8 +598,10 @@ class User < ApplicationRecord
   # no longer does. A store's plan replaces a web one, so nobody pays twice.
   # The ending of a store's subscription only lapses an account still on a
   # store's plan: one that has since moved to the web keeps what it pays for.
+  # Of two a store bills at once, one for all of Feedbin wins over one for podcasts alone.
   def sync_store_plan
-    subscription = store_subscriptions.entitling.order(:expires_at).last
+    subscriptions = store_subscriptions.entitling.order(:expires_at).to_a
+    subscription = subscriptions.reject { it.plan.restricted? }.last || subscriptions.last
 
     if subscription
       return if plan.stripe_id == "free"

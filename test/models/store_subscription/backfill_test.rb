@@ -75,6 +75,16 @@ class StoreSubscription::BackfillTest < ActiveSupport::TestCase
     assert_equal 0, StoreSubscription::Backfill.new.run.noted_on_deleted_users
   end
 
+  test "a subscription nobody was credited with is nobody's, whatever accounts closed before their ids were kept" do
+    long_gone = DeletedUser.create!(email: "long-gone@example.com")
+    notify nil, "DID_RENEW", id: "5000", expires: 20.days.from_now
+
+    result = StoreSubscription::Backfill.new.run
+
+    assert_equal 1, result.without_an_account
+    assert_empty long_gone.reload.store_subscriptions
+  end
+
   test "an account on a store's plan that no store has billed would lapse" do
     stray = users(:timed)
     stray.update_columns(plan_id: plans(:app_subscription).id, suspended: false)

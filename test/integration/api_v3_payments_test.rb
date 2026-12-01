@@ -33,6 +33,19 @@ class ApiV3PaymentsTest < ActionDispatch::IntegrationTest
     assert_equal "https://example.com/billing_events/#{card.id}", web["receipt_url"]
   end
 
+  test "a payment from before Apple sent prices, for a product with no price kept here, is listed without one" do
+    AppStoreNotification.create!(user: @user, original_transaction_id: "4100", notification_id: SecureRandom.uuid,
+      notification_type: "DID_RENEW", version: "2.0", processed_at: Time.now,
+      data: {"data" => {"signedTransactionInfo" => {"productId" => "yearly_podcast_v1", "purchaseDate" => 1.day.ago.to_i * 1000}}})
+
+    get "/v3/account/payments", headers: auth
+
+    assert_response :success
+    payment = JSON.parse(response.body)["data"].sole
+    assert_nil payment["price"]
+    assert_equal "yearly", payment["period"]
+  end
+
   test "a lapsed account can still see what it paid" do
     @user.update_columns(suspended: true)
     get "/v3/account/payments", headers: auth

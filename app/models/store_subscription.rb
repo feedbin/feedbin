@@ -51,6 +51,13 @@ class StoreSubscription < ApplicationRecord
   # where it is when another account only shows it. A live one is not another
   # account's to present: that raises.
   def self.record(state, user: nil)
+    record_once(state, user: user)
+  rescue ActiveRecord::RecordNotUnique
+    # A new subscription told of twice at once, by the app and by the store: the other telling made the row.
+    record_once(state, user: user)
+  end
+
+  def self.record_once(state, user:)
     transaction do
       subscription = lock.find_by(store: state.store, external_id: state.external_id)
       return nil if subscription.nil? && user.nil?
@@ -69,6 +76,7 @@ class StoreSubscription < ApplicationRecord
       subscription
     end
   end
+  private_class_method :record_once
 
   # Newer news only: notifications can arrive out of order.
   def apply(state)

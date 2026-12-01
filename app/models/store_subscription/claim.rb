@@ -19,11 +19,8 @@ class StoreSubscription::Claim
   # Moves a subscription that is live on another account to this one.
   def take
     subscription = StoreSubscription.find_by(store: state.store, external_id: state.external_id)
-    return run if subscription.nil? || subscription.user == @user
-
-    subscription.move_to(@user)
-    subscription.apply(state)
-    settle(subscription)
+    subscription.move_to(@user) if subscription && subscription.user != @user
+    run
   end
 
   private

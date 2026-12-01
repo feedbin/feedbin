@@ -10,7 +10,7 @@ class UserDeleter
     # the Stripe subscription cancelled in before_destroy — alive.
     email = @user.email
     opml = subscriptions_opml
-    stores = @user.store_subscriptions.entitling.pluck(:store).uniq
+    stores = @user.store_subscriptions.select(&:renews?).map(&:store).uniq
     refund_payment(signed_id)
     @user.destroy
     email_subscriptions(email, opml, stores)

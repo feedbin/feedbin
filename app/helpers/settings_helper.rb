@@ -55,7 +55,7 @@ module SettingsHelper
     parts = []
     if subscription.price
       price = (subscription.currency == "USD") ? number_to_currency(subscription.price) : "#{format("%.2f", subscription.price)} #{subscription.currency}"
-      parts << "#{price} a #{(subscription.period == "yearly") ? "year" : "month"}"
+      parts << [price, subscription.period && "a #{subscription.period.delete_suffix("ly")}"].compact.join(" ")
     end
     if subscription.grace? || subscription.retrying?
       parts << "Payment failed"
