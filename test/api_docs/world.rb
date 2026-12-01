@@ -31,8 +31,9 @@ module ApiDocs
         price_tier: 3,
         auth_token: "docs-auth-token",
         page_token: "7f3a1c9e42b8d0574a61",
+        starred_token: "3e5c04d2a9b1f6e7",
         newsletter_token: "x7k2",
-        settings: {"api_v3" => "1", "podcast_download_limit" => "10", "hide_airshow" => "0", "hide_recently_played" => "1"},
+        settings: {"api_v3" => "1", "podcast_download_limit" => "10", "hide_airshow" => "0", "hide_recently_played" => "1", "mark_as_read_confirmation" => "1", "starred_feed_enabled" => "1"},
         expires_at: Time.utc(2027, 3, 1),
         created_at: Time.utc(2012, 11, 14, 2, 10, 55),
         updated_at: Time.utc(2012, 11, 14, 2, 10, 55)

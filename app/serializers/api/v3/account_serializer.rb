@@ -8,14 +8,23 @@ module Api
         "hide_queue" => ["hide_airshow", :boolean],
         "hide_recently_read" => ["hide_recently_read", :boolean],
         "hide_updated" => ["hide_updated", :boolean],
-        "hide_recently_played" => ["hide_recently_played", :boolean]
+        "hide_recently_played" => ["hide_recently_played", :boolean],
+        "unread_sort" => ["entry_sort", :unread_sort],
+        "confirm_mark_all_read" => ["mark_as_read_confirmation", :boolean],
+        "show_unread_count" => ["show_unread_count", :boolean],
+        "sticky_full_content" => ["sticky_view_inline", :boolean],
+        "starred_feed" => ["starred_feed_enabled", :boolean]
       }.freeze
       # podcast_sort API value => Playlist sort_order enum value.
       SORTS = {"manual" => "custom", "published_desc" => "newest_first", "published_asc" => "oldest_first"}.freeze
+      # unread_sort API value => the web's entry_sort.
+      UNREAD_SORTS = {"published_desc" => "DESC", "published_asc" => "ASC"}.freeze
       DEFAULT_DOWNLOAD_LIMIT = 10
 
-      def initialize(user)
+      # web_host: the web app's host, which the starred feed's address is on.
+      def initialize(user, web_host:)
         @user = user
+        @web_host = web_host
       end
 
       def to_h
@@ -26,11 +35,18 @@ module Api
           created_at: @user.created_at.utc.iso8601,
           plan: plan,
           newsletter_address: @user.newsletter_address,
+          starred_feed_url: starred_feed_url,
           settings: settings
         }
       end
 
       private
+
+      # The starred entries' feed, which only answers while the setting is on.
+      def starred_feed_url
+        return unless @user.setting_on?(:starred_feed_enabled) && @user.starred_token.present?
+        Rails.application.routes.url_helpers.starred_url(@user.starred_token, format: :xml, host: @web_host, protocol: "https")
+      end
 
       def plan
         {
@@ -128,6 +144,7 @@ module Api
           value = @user.settings[key]
           [name, case type
                  when :sort then SORTS.key(value) || "manual"
+                 when :unread_sort then UNREAD_SORTS.key(value) || "published_desc"
                  when :integer then value.present? ? value.to_i : DEFAULT_DOWNLOAD_LIMIT
                  when :boolean then value == "1"
                  end]

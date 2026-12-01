@@ -16,12 +16,74 @@ class ApiV3AccountTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     body = JSON.parse(response.body)
-    assert_equal %w[object id email created_at plan newsletter_address settings], body.keys
+    assert_equal %w[object id email created_at plan newsletter_address starred_feed_url settings], body.keys
     assert_equal ["account", @user.id, @user.email, @user.created_at.utc.iso8601], body.values_at("object", "id", "email", "created_at")
     assert_equal({"id" => "monthly", "name" => "Monthly", "status" => "active", "expires_at" => nil}, body["plan"].except("billing"))
     assert_equal "web", body["plan"]["billing"]["source"]
     assert_equal @user.newsletter_address, body["newsletter_address"]
-    assert_equal({"podcast_sort" => "published_desc", "podcast_download_limit" => 25, "hide_queue" => true, "hide_recently_read" => false, "hide_updated" => false, "hide_recently_played" => false}, body["settings"])
+    assert_equal({
+      "podcast_sort" => "published_desc", "podcast_download_limit" => 25, "hide_queue" => true, "hide_recently_read" => false,
+      "hide_updated" => false, "hide_recently_played" => false, "unread_sort" => "published_desc", "confirm_mark_all_read" => false,
+      "show_unread_count" => false, "sticky_full_content" => false, "starred_feed" => false
+    }, body["settings"])
+    assert_nil body["starred_feed_url"]
+  end
+
+  test "reads the web's reading settings" do
+    @user.update!(settings: @user.settings.merge(
+      "entry_sort" => "ASC", "mark_as_read_confirmation" => "1", "show_unread_count" => "1", "sticky_view_inline" => "1"
+    ))
+
+    get "/v3/account", headers: bearer
+
+    settings = JSON.parse(response.body)["settings"]
+    assert_equal ["published_asc", true, true, true], settings.values_at("unread_sort", "confirm_mark_all_read", "show_unread_count", "sticky_full_content")
+  end
+
+  test "writes the reading settings where the web reads them" do
+    patch "/v3/account", params: {settings: {unread_sort: "published_asc", confirm_mark_all_read: true, show_unread_count: true, sticky_full_content: true}}.to_json, headers: json
+
+    assert_response :success
+    @user.reload
+    assert_equal "ASC", @user.entry_sort
+    assert @user.setting_on?(:mark_as_read_confirmation)
+    assert @user.setting_on?(:show_unread_count)
+    assert @user.setting_on?(:sticky_view_inline)
+
+    patch "/v3/account", params: {settings: {unread_sort: "published_desc", sticky_full_content: false}}.to_json, headers: json
+    @user.reload
+    assert_equal "DESC", @user.entry_sort
+    refute @user.setting_on?(:sticky_view_inline)
+    assert @user.setting_on?(:show_unread_count)
+  end
+
+  test "refuses a bad reading setting" do
+    patch "/v3/account", params: {settings: {unread_sort: "random"}}.to_json, headers: json
+    assert_response :unprocessable_content
+    assert_equal "/settings/unread_sort", JSON.parse(response.body)["errors"].first["pointer"]
+
+    patch "/v3/account", params: {settings: {starred_feed: "yes"}}.to_json, headers: json
+    assert_response :unprocessable_content
+    assert_equal "/settings/starred_feed", JSON.parse(response.body)["errors"].first["pointer"]
+  end
+
+  test "the starred feed's address is there only while the feed is on" do
+    @user.update_columns(starred_token: nil)
+
+    patch "/v3/account", params: {settings: {starred_feed: true}}.to_json, headers: json
+
+    assert_response :success
+    body = JSON.parse(response.body)
+    token = @user.reload.starred_token
+    assert token.present?
+    assert body["settings"]["starred_feed"]
+    assert_equal "https://example.com/starred/#{token}.xml", body["starred_feed_url"]
+
+    patch "/v3/account", params: {settings: {starred_feed: false}}.to_json, headers: json
+    body = JSON.parse(response.body)
+    refute body["settings"]["starred_feed"]
+    assert_nil body["starred_feed_url"]
+    assert_equal token, @user.reload.starred_token
   end
 
   test "an expired account reports its plan as expired" do

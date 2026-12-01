@@ -4,12 +4,12 @@ module Api
       before_action -> { doorkeeper_authorize! :account }
 
       def show
-        render json: AccountSerializer.new(@user).to_h
+        render json: AccountSerializer.new(@user, web_host: request.domain).to_h
       end
 
       def update
         SettingsPatch.new(@user, object("settings")).apply if body["settings"]
-        render json: AccountSerializer.new(@user).to_h
+        render json: AccountSerializer.new(@user, web_host: request.domain).to_h
       end
 
       def destroy

@@ -9,7 +9,7 @@ module Api
 
         def create
           @user.take_store_subscription(**proof_params)
-          render json: AccountSerializer.new(@user.reload).to_h
+          render json: AccountSerializer.new(@user.reload, web_host: request.domain).to_h
         end
 
         private
