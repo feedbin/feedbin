@@ -35,7 +35,7 @@ class Settings::BillingsControllerTest < ActionController::TestCase
     get :index
     assert_response :success
     assert_includes response.body, "Feedbin Yearly"
-    assert_includes response.body, "$5.99 a year · Renews <time datetime=\"2027-01-05T00:00:00Z\" data-controller=\"local-date\">January 5, 2027</time>"
+    assert_includes response.body, "$5.99 a year · Renews January 5, 2027"
     assert_includes response.body, "Billed by the App Store"
   ensure
     StripeMock.stop
@@ -76,7 +76,7 @@ class Settings::BillingsControllerTest < ActionController::TestCase
     user.reload.sync_store_plan
     login_as user
     get :index
-    assert_includes response.body, "$5.99 a year · Ended <time datetime=\"2026-01-05T00:00:00Z\" data-controller=\"local-date\">January 5, 2026</time>"
+    assert_includes response.body, "$5.99 a year · Ended January 5, 2026"
 
     subscription.update!(status: :revoked)
     get :index

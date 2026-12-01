@@ -63,14 +63,9 @@ module SettingsHelper
       parts << "Refunded"
     elsif subscription.expires_at
       verb = if subscription.expired? then "Ended" elsif subscription.renews? then "Renews" else "Ends" end
-      parts << safe_join([verb, " ", local_date(subscription.expires_at)])
+      parts << "#{verb} #{subscription.expires_at.to_formatted_s(:date)}"
     end
     safe_join(parts, " · ")
-  end
-
-  # A day as the reader's browser has it: written in UTC, rewritten where they are (local_date_controller.js).
-  def local_date(time)
-    tag.time(time.utc.to_date.strftime("%B %-d, %Y"), datetime: time.utc.iso8601, data: {controller: "local-date"})
   end
 
   # Where a store subscription is managed: "the App Store" or "Google Play".

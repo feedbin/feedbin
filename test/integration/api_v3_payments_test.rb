@@ -17,7 +17,7 @@ class ApiV3PaymentsTest < ActionDispatch::IntegrationTest
       notification_type: "DID_RENEW", version: "2.0", processed_at: Time.now,
       data: {"data" => {"signedTransactionInfo" => {"productId" => "yearly_pro_v1", "price" => 59990, "currency" => "USD", "purchaseDate" => 1.day.ago.to_i * 1000}}})
 
-    # Without BUSINESS_ADDRESS, the seller is at Feedbin's own address.
+    # Without BUSINESS_ADDRESS the seller has no address.
     with_business_address(nil) do
       get "/v3/account/payments", headers: auth
     end
@@ -31,7 +31,7 @@ class ApiV3PaymentsTest < ActionDispatch::IntegrationTest
       "price" => {"amount" => "59.99", "currency" => "USD"}, "period" => "yearly",
       "receipt_url" => "https://example.com/app_store_notifications/#{renewal.id}",
       "receipt" => {"number" => renewal.notification_id, "description" => "Yearly",
-                    "seller" => {"name" => "Feedbin, Inc.", "address" => "548 Market Street\nSan Francisco, CA 94104"}}}, apple)
+                    "seller" => {"name" => "Feedbin, Inc.", "address" => nil}}}, apple)
     assert_equal "web", web["source"]
     assert_equal({"amount" => "7.00", "currency" => "USD"}, web["price"])
     assert_nil web["period"]

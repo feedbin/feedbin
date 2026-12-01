@@ -34,7 +34,7 @@ module Api
         {
           number: receipt_number,
           description: description,
-          seller: {name: SELLER_NAME, address: ApplicationController.helpers.business_address(:text)}
+          seller: {name: SELLER_NAME, address: ApplicationController.helpers.business_address(:text).presence}
         }
       end
 
