@@ -38,9 +38,7 @@ module Api
         render_problem :conflict, "store_subscription_owned",
           title: "Subscription belongs to another account",
           detail: "This store account's subscription pays for another Feedbin account.",
-          owner: {email: subscription.user.email},
-          movable: !subscription.moved_at&.after?(StoreSubscription::MOVE_INTERVAL.ago),
-          movable_at: subscription.movable_at&.utc&.iso8601
+          owner: {email: subscription.user.email}
       end
     end
   end

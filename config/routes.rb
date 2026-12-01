@@ -174,7 +174,6 @@ Rails.application.routes.draw do
         resource :account, only: [:show, :update, :destroy], controller: "account" do
           scope module: :account do
             resources :store_subscriptions, only: :create
-            resources :store_subscription_transfers, only: :create
             resources :payments, only: :index
           end
         end

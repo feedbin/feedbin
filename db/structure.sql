@@ -1359,7 +1359,6 @@ CREATE TABLE public.store_subscriptions (
     currency text,
     signed_at timestamp(6) without time zone,
     verified_at timestamp(6) without time zone,
-    moved_at timestamp(6) without time zone,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL
 );
@@ -3445,6 +3444,7 @@ ALTER TABLE ONLY public.oauth_application_profiles
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261130090000'),
 ('20261125090000'),
 ('20261122090000'),
 ('20261114090000'),

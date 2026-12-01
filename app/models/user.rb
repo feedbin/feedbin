@@ -670,11 +670,6 @@ class User < ApplicationRecord
     StoreSubscription::Claim.new(self, signed_transaction:, signed_renewal_info:).run
   end
 
-  # Takes the same subscription from the account that has it.
-  def take_store_subscription(signed_transaction:, signed_renewal_info: nil)
-    StoreSubscription::Claim.new(self, signed_transaction:, signed_renewal_info:).take
-  end
-
   def activate
     update(suspended: false, billing_issue: "0")
     subscriptions.update_all(active: true)
