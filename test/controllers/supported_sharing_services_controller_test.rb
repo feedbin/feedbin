@@ -6,6 +6,13 @@ class SupportedSharingServicesControllerTest < ActionController::TestCase
     @service = @user.supported_sharing_services.create(service_id: "kindle")
   end
 
+  test "a signed-out visitor is sent to sign in" do
+    delete :destroy, params: {id: @service}
+
+    assert_redirected_to login_url
+    assert SupportedSharingService.exists?(@service.id)
+  end
+
   test "should create supported sharing service" do
     login_as @user
     assert_difference "SupportedSharingService.count", +1 do

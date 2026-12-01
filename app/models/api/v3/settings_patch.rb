@@ -18,6 +18,8 @@ module Api
           key, type = AccountSerializer::SETTINGS.fetch(name)
           stored[key] = stored_value(name, type, value)
         end
+        # The starred feed's address needs a token, which an old account may not have.
+        @user.generate_token(:starred_token) if stored["starred_feed_enabled"] == "1" && @user.starred_token.blank?
         @user.update!(settings: stored)
       end
 
@@ -27,6 +29,8 @@ module Api
         case type
         when :sort
           one_of(name, AccountSerializer::SORTS, value)
+        when :unread_sort
+          one_of(name, AccountSerializer::UNREAD_SORTS, value)
         when :integer
           raise invalid(name, "invalid_value", "#{name} must be a positive integer.") unless value.is_a?(Integer) && value.positive?
           value.to_s

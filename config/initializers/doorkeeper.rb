@@ -2,10 +2,12 @@ Doorkeeper.configure do
   orm :active_record
 
   # Skips ApplicationController's sign-in redirect: the authorize page signs
-  # visitors in itself, and renders layouts/oauth_page from its own views.
+  # visitors in itself. Its views are Oauth::AuthorizationsController's.
   base_controller "Oauth::BaseController"
 
   resource_owner_authenticator { oauth_resource_owner }
+  # The consent page is passed over once, for the app an account was just created from.
+  skip_authorization { |_resource_owner, client| authorizing_once?(client) }
 
   enable_application_owner confirmation: true
 

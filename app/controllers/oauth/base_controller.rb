@@ -10,6 +10,13 @@ class Oauth::BaseController < ApplicationController
 
   private
 
+  # The sign-in and sign-up pages: a view in Oauth::PageComponent's frame,
+  # following the device's light or dark appearance.
+  def render_page(view, **options)
+    @class = "theme-auto"
+    render view, layout: "application", **options
+  end
+
   # Doorkeeper's resource_owner_authenticator. Nil renders the page signed out.
   def oauth_resource_owner
     if signed_in?
@@ -48,6 +55,18 @@ class Oauth::BaseController < ApplicationController
 
   def authorization_params
     params.permit(*OAUTH_PARAMS).to_h
+  end
+
+  # An account made on the app's own sign-up page (Oauth::RegistrationsController)
+  # is for that app: the next visit to the authorize page, which is the one
+  # that page redirects to, answers the app without asking. Once.
+  def authorize_once(application)
+    session[:oauth_authorize_once] = application.uid
+  end
+
+  # Doorkeeper's skip_authorization.
+  def authorizing_once?(client)
+    session.delete(:oauth_authorize_once) == client.uid
   end
 
   # Requested scopes are replaced by Api::V3::Scopes.

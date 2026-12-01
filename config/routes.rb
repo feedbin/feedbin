@@ -172,7 +172,10 @@ Rails.application.routes.draw do
         end
         resources :pages, only: [:create, :destroy]
         resource :account, only: [:show, :update, :destroy], controller: "account" do
-          resources :purchases, only: :create, module: :account
+          scope module: :account do
+            resources :store_subscriptions, only: :create
+            resources :payments, only: :index
+          end
         end
         resources :collections, only: :index do
           scope module: :collections do
@@ -204,9 +207,11 @@ Rails.application.routes.draw do
   root to: "site#index"
 
   use_doorkeeper do
+    controllers authorizations: "oauth/authorizations"
     skip_controllers :applications, :authorized_applications, :token_info
   end
   resource :session, only: :destroy, module: :oauth, path: "oauth/session", as: :oauth_session
+  resource :registration, only: [:new, :create], module: :oauth, path: "oauth/registration", as: :oauth_registration
 
   mount StripeEvent::Engine, at: "/stripe"
 
@@ -489,11 +494,13 @@ Rails.application.routes.draw do
 
   constraints lambda { |request| AuthConstraint.admin?(request) } do
     namespace :admin do
-      resources :users, only: [:index, :destroy] do
+      resources :users, only: [:index, :show, :destroy] do
         member do
           post :reset_password
         end
       end
+      resources :deleted_users, only: [:show]
+      resource :app_store_order, only: [:show]
       resources :feeds, only: [:index]
     end
   end

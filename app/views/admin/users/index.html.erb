@@ -15,6 +15,10 @@
   <% end %>
 </div>
 
+<div class="mb-4">
+  <%= render Admin::AppStoreOrderFormComponent.new %>
+</div>
+
 <%= render Settings::ControlGroupComponent.new class: "mb-4" do |group| %>
   <% @users.each do |user| %>
     <% group.item do %>

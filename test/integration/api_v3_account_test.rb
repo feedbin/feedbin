@@ -16,11 +16,108 @@ class ApiV3AccountTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     body = JSON.parse(response.body)
-    assert_equal %w[object id email created_at plan newsletter_address settings], body.keys
+    assert_equal %w[object id email created_at plan newsletter_address starred_feed_url receipt_info settings], body.keys
     assert_equal ["account", @user.id, @user.email, @user.created_at.utc.iso8601], body.values_at("object", "id", "email", "created_at")
-    assert_equal({"id" => "monthly", "name" => "Monthly", "status" => "active", "expires_at" => nil}, body["plan"])
+    assert_equal({"id" => "monthly", "name" => "Monthly", "status" => "active", "expires_at" => nil}, body["plan"].except("billing"))
+    assert_equal "web", body["plan"]["billing"]["source"]
     assert_equal @user.newsletter_address, body["newsletter_address"]
-    assert_equal({"podcast_sort" => "published_desc", "podcast_download_limit" => 25, "hide_queue" => true, "hide_recently_read" => false, "hide_updated" => false, "hide_recently_played" => false}, body["settings"])
+    assert_equal({
+      "podcast_sort" => "published_desc", "podcast_download_limit" => 25, "hide_queue" => true, "hide_recently_read" => false,
+      "hide_updated" => false, "hide_recently_played" => false, "unread_sort" => "published_desc", "confirm_mark_all_read" => false,
+      "show_unread_count" => false, "sticky_full_content" => false, "starred_feed" => false
+    }, body["settings"])
+    assert_nil body["starred_feed_url"]
+    assert_nil body["receipt_info"]
+  end
+
+  test "reads and writes the receipt info the web's receipts print" do
+    @user.update!(receipt_info: "")
+    get "/v3/account", headers: bearer
+    assert_nil JSON.parse(response.body)["receipt_info"]
+
+    patch "/v3/account", params: {receipt_info: "Example GmbH\nVAT DE123456789"}.to_json, headers: json
+    assert_response :success
+    assert_equal "Example GmbH\nVAT DE123456789", JSON.parse(response.body)["receipt_info"]
+    assert_equal "Example GmbH\nVAT DE123456789", @user.reload.receipt_info
+
+    patch "/v3/account", params: {settings: {hide_updated: true}}.to_json, headers: json
+    assert_equal "Example GmbH\nVAT DE123456789", @user.reload.receipt_info
+
+    patch "/v3/account", params: {receipt_info: ""}.to_json, headers: json
+    assert_nil JSON.parse(response.body)["receipt_info"]
+    assert_nil @user.reload.receipt_info
+
+    @user.update!(receipt_info: "Example GmbH")
+    patch "/v3/account", params: {receipt_info: nil}.to_json, headers: json
+    assert_nil JSON.parse(response.body)["receipt_info"]
+    assert_nil @user.reload.receipt_info
+  end
+
+  test "refuses receipt info that isn't a string, and changes nothing with it" do
+    @user.update!(receipt_info: "Example GmbH")
+    patch "/v3/account", params: {receipt_info: 42, settings: {hide_updated: true}}.to_json, headers: json
+
+    assert_response :unprocessable_content
+    assert_equal "/receipt_info", JSON.parse(response.body)["errors"].first["pointer"]
+    assert_equal "Example GmbH", @user.reload.receipt_info
+    refute @user.setting_on?(:hide_updated)
+  end
+
+  test "reads the web's reading settings" do
+    @user.update!(settings: @user.settings.merge(
+      "entry_sort" => "ASC", "mark_as_read_confirmation" => "1", "show_unread_count" => "1", "sticky_view_inline" => "1"
+    ))
+
+    get "/v3/account", headers: bearer
+
+    settings = JSON.parse(response.body)["settings"]
+    assert_equal ["published_asc", true, true, true], settings.values_at("unread_sort", "confirm_mark_all_read", "show_unread_count", "sticky_full_content")
+  end
+
+  test "writes the reading settings where the web reads them" do
+    patch "/v3/account", params: {settings: {unread_sort: "published_asc", confirm_mark_all_read: true, show_unread_count: true, sticky_full_content: true}}.to_json, headers: json
+
+    assert_response :success
+    @user.reload
+    assert_equal "ASC", @user.entry_sort
+    assert @user.setting_on?(:mark_as_read_confirmation)
+    assert @user.setting_on?(:show_unread_count)
+    assert @user.setting_on?(:sticky_view_inline)
+
+    patch "/v3/account", params: {settings: {unread_sort: "published_desc", sticky_full_content: false}}.to_json, headers: json
+    @user.reload
+    assert_equal "DESC", @user.entry_sort
+    refute @user.setting_on?(:sticky_view_inline)
+    assert @user.setting_on?(:show_unread_count)
+  end
+
+  test "refuses a bad reading setting" do
+    patch "/v3/account", params: {settings: {unread_sort: "random"}}.to_json, headers: json
+    assert_response :unprocessable_content
+    assert_equal "/settings/unread_sort", JSON.parse(response.body)["errors"].first["pointer"]
+
+    patch "/v3/account", params: {settings: {starred_feed: "yes"}}.to_json, headers: json
+    assert_response :unprocessable_content
+    assert_equal "/settings/starred_feed", JSON.parse(response.body)["errors"].first["pointer"]
+  end
+
+  test "the starred feed's address is there only while the feed is on" do
+    @user.update_columns(starred_token: nil)
+
+    patch "/v3/account", params: {settings: {starred_feed: true}}.to_json, headers: json
+
+    assert_response :success
+    body = JSON.parse(response.body)
+    token = @user.reload.starred_token
+    assert token.present?
+    assert body["settings"]["starred_feed"]
+    assert_equal "https://example.com/starred/#{token}.xml", body["starred_feed_url"]
+
+    patch "/v3/account", params: {settings: {starred_feed: false}}.to_json, headers: json
+    body = JSON.parse(response.body)
+    refute body["settings"]["starred_feed"]
+    assert_nil body["starred_feed_url"]
+    assert_equal token, @user.reload.starred_token
   end
 
   test "an expired account reports its plan as expired" do
@@ -72,41 +169,6 @@ class ApiV3AccountTest < ActionDispatch::IntegrationTest
 
     get "/v3/account", headers: bearer
     assert_response :unauthorized
-  end
-
-  test "records an App Store purchase and returns the account" do
-    @user = users(:timed)
-    @user.setting_on!(:api_v3)
-    @token = @user.oauth_applications.create!(name: "Reader", redirect_uri: "").access_tokens.create!(resource_owner_id: @user.id, scopes: "read write account")
-    product_id, product = Feedbin::Application.config.iap.to_a.first
-    receipt = {transaction_id: SecureRandom.hex, purchase_date_ms: Time.now.to_i * 1_000, product_id: product_id}
-    stub_request(:post, Feedbin::Application.config.iap_endpoint[:production]).to_return(body: {status: 0, receipt: {in_app: [receipt]}}.to_json, status: 200)
-
-    # A lapsed trial leaves the account suspended.
-    @user.update!(suspended: true)
-    time = Time.now
-    Time.stub(:now, time) do
-      post "/v3/account/purchases", params: {receipt_data: "base64=="}.to_json, headers: json
-    end
-
-    assert_response :success
-    body = JSON.parse(response.body)
-    assert_equal "account", body["object"]
-    assert_equal((time + product[:time]).utc.iso8601, body["plan"]["expires_at"])
-    assert_equal "timed", body["plan"]["id"]
-  end
-
-  test "reports a receipt Apple rejects" do
-    stub_request(:post, Feedbin::Application.config.iap_endpoint[:production]).to_return(body: {status: 21003}.to_json, status: 200)
-
-    post "/v3/account/purchases", params: {receipt_data: "bad=="}.to_json, headers: json
-
-    assert_response :unprocessable_content
-    body = JSON.parse(response.body)
-    assert_includes body["detail"], "21003"
-
-    post "/v3/account/purchases", params: {}.to_json, headers: json
-    assert_response :unprocessable_content
   end
 
   private

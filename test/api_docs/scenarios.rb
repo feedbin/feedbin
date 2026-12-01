@@ -28,13 +28,41 @@ module ApiDocs
     }.to_json)
   end
 
-  scenario "account/purchases" do
-    product_id = Feedbin::Application.config.iap.keys.first
-    stub_request(:post, "https://buy.itunes.apple.com/verifyReceipt").to_return(headers: {"Content-Type" => "application/json"}, body: {
-      status: 0,
-      receipt: {in_app: [{transaction_id: "2000000712345678", product_id: product_id, purchase_date_ms: NOW.to_i * 1_000}]}
-    }.to_json)
-  end
+  # Apple signs what an app presents, and Stripe holds the web plan it
+  # replaces; the examples take both as read, and don't ask Apple.
+  scenario "account/store_subscriptions", around: ->(request) {
+    transaction = {"originalTransactionId" => "2000000712345678", "bundleId" => "com.feedbin.feedbin.app", "productId" => "yearly_pro_v1",
+                   "expiresDate" => (NOW + 1.year).to_i * 1_000, "signedDate" => NOW.to_i * 1_000, "price" => 70_000, "currency" => "USD"}
+    customer = Struct.new(:id) { def update_plan(*) = true }.new("cus_docs")
+    Customer.stub(:retrieve, customer) do
+      # Apple isn't asked, whatever key this machine's environment names.
+      AppStore::Api.stub(:configured?, false) do
+        AppStore::SignedPayload.stub(:decode, transaction) { request.call }
+      end
+    end
+  }
+
+  # A year of the App Store's subscription, renewed once, after a card
+  # payment on the web, with the invoice Stripe sent for it.
+  paid = -> {
+    user = World.current_user
+    user.update_columns(customer_id: "cus_docs")
+    BillingEvent.create!(info: {"type" => "charge.succeeded", "id" => "evt_docs", "data" => {"object" => {
+      "object" => "charge", "id" => "ch_1Docs", "invoice" => "in_1Docs", "customer" => "cus_docs", "amount" => 700, "currency" => "usd", "created" => (NOW - 400.days).to_i
+    }}})
+    BillingEvent.create!(info: {"type" => "invoice.payment_succeeded", "id" => "evt_docs_invoice", "data" => {"object" => {
+      "object" => "invoice", "id" => "in_1Docs", "customer" => "cus_docs", "lines" => {"data" => [
+        {"object" => "line_item", "description" => "1 × Monthly (at $7.00 / month)", "plan" => {"id" => "basic-monthly-3"}}
+      ]}
+    }}})
+    # Apple's notifications have UUIDs; fixed ones keep the examples the same.
+    {NOW - 365.days => "6a1d7f2e-3b4c-4e5f-8a9b-0c1d2e3f4a5b", NOW - 2.days => "9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b"}.each do |paid_at, notification_id|
+      AppStoreNotification.create!(user: user, original_transaction_id: "2000000712345678", notification_id: notification_id,
+        notification_type: "DID_RENEW", version: "2.0", processed_at: paid_at,
+        data: {"data" => {"signedTransactionInfo" => {"productId" => "yearly_pro_v1", "price" => 70_000, "currency" => "USD", "purchaseDate" => paid_at.to_i * 1_000}}})
+    end
+  }
+  scenario("account/payments") { paid.call }
 
   scenario "imports/create", request: ->(_source) {
     {content_type: "text/x-opml", body: <<~OPML}
@@ -83,6 +111,7 @@ module ApiDocs
   object "custom-share-service", "/custom_share_services", pick: "data/0"
   object "newsletter-address", "/newsletters/addresses", pick: "data/1"
   object "newsletter-sender", "/newsletters/senders", pick: "data/0"
+  object("payment", "/account/payments", pick: "data/0") { paid.call }
   object "playlist", "/playlists", pick: "data/0"
   object "saved-search", "/saved_searches", pick: "data/0"
   object "subscription", "/subscriptions/525?expand=feed,tags"

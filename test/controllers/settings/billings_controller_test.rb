@@ -1,6 +1,8 @@
 require "test_helper"
 
 class Settings::BillingsControllerTest < ActionController::TestCase
+  include StoreSubscriptionHelper
+
   setup do
     @user = users(:ben)
   end
@@ -21,6 +23,65 @@ class Settings::BillingsControllerTest < ActionController::TestCase
     assert_response :success
     assert_not_nil assigns(:next_payment_date)
     assert assigns(:billing_events).present?
+    StripeMock.stop
+  end
+
+  test "an app subscriber's billing page says the plan, its price and when it renews, and where it's managed" do
+    start_stripe
+    user = users(:ann)
+    StoreSubscription.record(apple_state(product: "yearly_pro_v1", expires: Time.utc(2027, 1, 5)), user: user)
+    user.reload.sync_store_plan
+    login_as user
+    get :index
+    assert_response :success
+    assert_includes response.body, "Feedbin Yearly"
+    assert_includes response.body, "$5.99 a year · Renews January 5, 2027"
+    assert_includes response.body, "Billed by the App Store"
+  ensure
+    StripeMock.stop
+  end
+
+  test "an app subscriber whose subscription isn't recorded yet isn't told a period" do
+    start_stripe
+    user = users(:ann)
+    user.update_columns(plan_id: plans(:app_subscription).id, suspended: false)
+    login_as user
+    get :index
+    assert_response :success
+    assert_includes response.body, "In-App Subscription"
+    assert_not_includes response.body, "Feedbin Monthly"
+  ensure
+    StripeMock.stop
+  end
+
+  test "an app subscription to a product not known here says its price without a period" do
+    start_stripe
+    user = users(:ann)
+    StoreSubscription.record(apple_state(product: "quarterly_pro_v1", expires: Time.utc(2027, 1, 5)), user: user)
+    login_as user
+    get :index
+    assert_response :success
+    assert_includes response.body, "In-App Subscription"
+    assert_includes response.body, "$5.99 · Renews"
+  ensure
+    StripeMock.stop
+  end
+
+  test "an app subscription that has ended says when, and one refunded says so" do
+    start_stripe
+    user = users(:ann)
+    subscription = StoreSubscription.record(apple_state(product: "yearly_pro_v1", expires: 1.month.from_now), user: user)
+    user.reload.sync_store_plan
+    subscription.update!(status: :expired, expires_at: Time.utc(2026, 1, 5))
+    user.reload.sync_store_plan
+    login_as user
+    get :index
+    assert_includes response.body, "$5.99 a year · Ended January 5, 2026"
+
+    subscription.update!(status: :revoked)
+    get :index
+    assert_includes response.body, "$5.99 a year · Refunded"
+  ensure
     StripeMock.stop
   end
 

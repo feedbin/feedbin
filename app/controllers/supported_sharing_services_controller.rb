@@ -1,8 +1,8 @@
 class SupportedSharingServicesController < ApplicationController
-  # An app's sign-in (ShareAuthorization) comes back here from the service with no web session.
-  skip_before_action :authorize, only: [:oauth_response, :oauth2_response]
-  before_action :complete_app_authorization, only: [:oauth_response, :oauth2_response]
-  before_action :authorize, only: [:oauth_response, :oauth2_response]
+  # An app's sign-in (ShareAuthorization) comes back here from the service with no web session, so it is
+  # answered before the sign-in check. Anything else goes on to that check.
+  prepend_before_action :complete_app_authorization, only: [:oauth_response, :oauth2_response]
+
   def create
     @user = current_user
     if params[:supported_sharing_service][:operation] == "authorize"

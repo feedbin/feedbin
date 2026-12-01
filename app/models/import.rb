@@ -25,8 +25,7 @@ class Import < ApplicationRecord
   end
 
   def create_tags(feeds)
-    tags = feeds.filter_map { _1[:tag] }.uniq
-    tags.each { |tag| Tag.where(name: tag).first_or_create! }
+    Tag.names_from(feeds.filter_map { _1[:tag] }).each { |tag| Tag.where(name: tag).first_or_create! }
   end
 
   def flatten_feeds(feeds)
@@ -38,9 +37,8 @@ class Import < ApplicationRecord
     end.map do |_, feed|
       tags = feed.delete(:tags)
       if !tags.empty?
-        # Feed#tag splits a String on commas, so joining folder names with one
-        # turned "News, Sports" back into two folders. details is a serialized
-        # Hash and Feed#tag already accepts an Array, so keep the list a list.
+        # The folder names as the OPML has them; Feed#tag makes tags of them
+        # with Tag.names_from, as every way of tagging a feed does.
         feed[:tag] = tags
       end
       feed
