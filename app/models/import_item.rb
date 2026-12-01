@@ -71,6 +71,12 @@ class ImportItem < ApplicationRecord
     CrawlingError.message(error_class)
   end
 
+  # Why the item is failed or fixable, as CrawlingError.reason: `no_feed_found` when the address answered with no feed.
+  def reason
+    return unless failed? || fixable?
+    error_class.nil? ? "no_feed_found" : CrawlingError.reason(error_class)
+  end
+
   def replaceable_path
     Rails.application.routes.url_helpers.settings_import_item_path(self)
   end

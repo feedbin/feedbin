@@ -165,10 +165,18 @@ Rails.application.routes.draw do
         resources :imports, only: [:index, :create, :show, :destroy] do
           scope module: :imports do
             resource :replacement, only: :create
+            resource :progress, only: :show
             resources :items, only: [] do
               resource :replacement, only: :create, module: :items
             end
           end
+        end
+        namespace :fixable_feeds do
+          # Replace All: every fixable feed not ignored, in the background.
+          resource :replacement, only: :create, controller: "bulk_replacements"
+        end
+        resources :fixable_feeds, only: [:index, :destroy] do
+          resource :replacement, only: :create, module: :fixable_feeds
         end
         resources :pages, only: [:create, :destroy]
         resource :account, only: [:show, :update, :destroy], controller: "account" do

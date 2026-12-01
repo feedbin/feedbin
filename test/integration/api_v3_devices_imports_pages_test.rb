@@ -108,7 +108,8 @@ class ApiV3DevicesImportsPagesTest < ActionDispatch::IntegrationTest
     post "/v3/imports", params: opml, headers: bearer.merge("Content-Type" => "text/x-opml")
     assert_response :accepted
     body = JSON.parse(response.body)
-    assert_equal %w[object id filename status items created_at], body.keys
+    assert_equal %w[object id filename status counts items created_at], body.keys
+    assert_equal({"total" => 2, "pending" => 2, "complete" => 0, "failed" => 0, "fixable" => 0}, body["counts"])
     assert_equal "pending", body["status"]
     assert_equal [["Daring Fireball", "https://daringfireball.net/feeds/main", "pending", nil, nil], ["Old Blog", "https://example.com/rss", "pending", nil, nil]], body["items"].map { _1.values_at("title", "feed_url", "status", "subscription_id", "message") }
 
@@ -122,7 +123,10 @@ class ApiV3DevicesImportsPagesTest < ActionDispatch::IntegrationTest
     get "/v3/imports/#{import.id}", headers: bearer
     body = JSON.parse(response.body)
     assert_equal "complete", body["status"]
-    assert_equal [["complete", subscription.id, nil], ["failed", nil, "No feed found."]], body["items"].map { _1.values_at("status", "subscription_id", "message") }
+    assert_equal [["complete", subscription.id, nil, nil], ["failed", nil, "No feed found.", "no_feed_found"]], body["items"].map { _1.values_at("status", "subscription_id", "message", "reason") }
+    etag = response.headers["ETag"]
+    get "/v3/imports/#{import.id}", headers: bearer.merge("If-None-Match" => etag)
+    assert_response :not_modified
 
     assert_equal "Reader import", body["filename"]
 

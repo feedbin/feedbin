@@ -30,8 +30,11 @@ module Api
         end
       end
 
+      # With an ETag, so following an import that hasn't moved is a 304.
       def show
-        render json: ImportSerializer.new(@import).to_h
+        data = ImportSerializer.new(@import).to_h
+        return unless stale?(etag: digest(data))
+        render json: data
       end
 
       # Only the record of it: the subscriptions it made stay.

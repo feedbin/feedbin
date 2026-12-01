@@ -15,9 +15,17 @@ module Api
           id: @import.id,
           filename: @import.filename,
           status: items.any?(&:pending?) ? "pending" : "complete",
+          counts: self.class.counts(items.map(&:status).tally),
           items: items.map { item(_1, subscription_ids) },
           created_at: @import.created_at.utc.iso8601
         }
+      end
+
+      # How many items stand at each status, from {status => count}: what Get an import's progress answers too.
+      def self.counts(tally)
+        statuses = ImportItem.statuses.keys
+        counts = statuses.to_h { [it.to_sym, tally[it].to_i] }
+        {total: counts.values.sum, **counts}
       end
 
       private
@@ -29,6 +37,7 @@ module Api
           feed_url: item.feed_url,
           status: item.status,
           subscription_id: item.complete? ? subscription_ids[item.feed_url] : nil,
+          reason: item.reason,
           message: message(item),
           suggestions: suggestions(item)
         }
