@@ -26,11 +26,28 @@ module Api
             touch_icon: image(@feed.touch_icon_image_record),
             icon: image(@feed.icon_image_record || @feed.channel_image_record)
           },
-          health: health,
+          health: self.class.health(@feed),
           channel_id: @feed.channel_id
         }
         hash.merge!(@candidate) if @candidate
         hash
+      end
+
+      # The feed's crawl status; erroring is a feed Feedbin found others for at its site (Feed#fixable?).
+      def self.health(feed)
+        status = if !feed.crawl_error?
+          "ok"
+        elsif feed.dead?
+          "dead"
+        else
+          "erroring"
+        end
+        {
+          status: status,
+          reason: status == "ok" ? nil : CrawlingError.reason(feed.crawl_data.last_error.safe_dig("class")),
+          last_published_at: feed.last_published_entry&.utc&.iso8601,
+          message: status == "ok" ? nil : feed.crawl_error_message
+        }
       end
 
       private
@@ -39,20 +56,6 @@ module Api
         @feed.newsletter? ? "newsletter" : @feed.pages? ? "pages" : "xml"
       end
 
-      def health
-        status = if !@feed.crawl_error?
-          "ok"
-        elsif @feed.dead?
-          "dead"
-        else
-          "erroring"
-        end
-        {
-          status: status,
-          last_published_at: @feed.last_published_entry&.utc&.iso8601,
-          message: status == "ok" ? nil : @feed.crawl_error_message
-        }
-      end
 
       def image(record)
         record && ImageSerializer.new(record).to_h

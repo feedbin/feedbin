@@ -7,6 +7,7 @@ class UsersController < ApplicationController
   def new
     session[:feed_wrangler_token] = params[:feed_wrangler_token]
     @user = User.new.with_params(params)
+    coupon_notice
   end
 
   def create
@@ -23,6 +24,9 @@ class UsersController < ApplicationController
         redirect_back_or root_url
       end
     else
+      # Said as the sign in page says it: one line of the flash, over the form.
+      flash.now[:error] = "#{@user.errors.full_messages.join(". ")}."
+      coupon_notice
       render "new"
     end
   end
@@ -79,6 +83,15 @@ class UsersController < ApplicationController
   def ensure_permission
     unless @user.id == current_user.id
       render_404
+    end
+  end
+
+  # What a coupon in the link comes to, in the flash.
+  def coupon_notice
+    if @user.coupon_valid
+      flash.now[:notice] = "Your coupon gets you a free account."
+    elsif @user.coupon_valid == false
+      flash.now[:error] ||= "Invalid coupon."
     end
   end
 

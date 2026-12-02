@@ -326,6 +326,11 @@ module ApiDocs
       import.import_items.create!(id: 33103, status: :fixable, details: {title: "Moved Blog", xml_url: "https://moved.example.com/rss.xml", html_url: "https://moved.example.com"})
       DiscoveredFeed.create!(id: 7701, title: "Moved Blog", site_url: "https://moved.example.com", feed_url: "https://moved.example.com/feed.xml", created_at: Time.utc(2026, 9, 9, 16, 58, 40))
       DiscoveredFeed.create!(id: 7702, title: "Moved Blog (Atom)", site_url: "https://moved.example.com", feed_url: "https://moved.example.com/atom.xml", created_at: Time.utc(2026, 9, 9, 16, 58, 41))
+      # The same site, subscribed to before it moved: a fixable feed, with the feeds found there as its suggestions.
+      moved = feed!(id: 4520, title: "Moved Blog", feed_url: "https://moved.example.com/rss.xml", site_url: "https://moved.example.com",
+        host: "moved.example.com", last_published_entry: Time.utc(2026, 6, 30, 18, 4, 12),
+        crawl_data: {error_count: 48, last_error: {"class" => "Feedkit::NotFound"}, downloaded_at: Time.utc(2026, 9, 9, 6, 0, 11).to_i})
+      subscription!(id: 890, feed: moved, created_at: Time.utc(2020, 4, 2, 12, 31, 9), show_updates: false, fix_status: Subscription.fix_statuses[:present])
       SupportedSharingService.create!(id: 41, user: user, service_id: "email", email_name: "Ben Ubois", email_address: "ben@example.com")
       SupportedSharingService.create!(id: 42, user: user, service_id: "pinboard", access_token: "ben:0123456789ABCDEF", access_secret: "n/a")
       SharingService.create!(id: 9, user: user, label: "Search DuckDuckGo", url: "https://duckduckgo.com/?q=${title}")

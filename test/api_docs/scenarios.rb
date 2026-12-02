@@ -95,6 +95,14 @@ module ApiDocs
   in_background = ->(request) { Sidekiq::Testing.fake! { request.call } }
   scenario "imports/replace", around: in_background
   scenario "imports/replace_all", around: in_background
+  scenario "fixable_feeds/replace_all", around: in_background
+
+  # The suggestion is fetched while the request waits; the example takes it as found.
+  scenario "fixable_feeds/replace", around: ->(request) {
+    feed = Feed.create!(id: 4521, title: "Moved Blog (Atom)", feed_url: "https://moved.example.com/atom.xml", site_url: "https://moved.example.com",
+      host: "moved.example.com", created_at: Time.utc(2026, 9, 9, 17, 2, 4), updated_at: Time.utc(2026, 9, 9, 17, 2, 4))
+    FeedFinder.stub(:feeds, [feed]) { request.call }
+  }
 
   scenario "newsletters/propose", around: fixed_address
   scenario "newsletters/create", around: fixed_address
@@ -104,6 +112,7 @@ module ApiDocs
   object "action", "/actions", pick: "data/0"
   object "attachment", "/entries?ids=2947218", pick: "data/0/attachments"
   object "collection", "/collections"
+  object "fixable-feed", "/fixable_feeds", pick: "data/0"
   object "feed", "/subscriptions/new", method: :post, body: {q: "daring fireball"}.to_json, pick: "data/0"
   object "image", "/entries?ids=2947218", pick: "data/0/images/preview"
   object "import", "/imports/3310"
