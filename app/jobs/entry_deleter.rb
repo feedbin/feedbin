@@ -18,7 +18,7 @@ class EntryDeleter
   def perform(feed_id)
     feed = Feed.find(feed_id)
 
-    feed.feed_stats.where("day < ?", 90.days.ago).delete_all
+    feed.feed_stats.where("day < ?", 1.year.ago).delete_all
     prune_entries(feed_id, entry_limit(feed)) if prunable?(feed)
     UnreadLimiter.new.perform(feed_id)
   end
