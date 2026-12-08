@@ -435,11 +435,11 @@ class EntryPresenter < BasePresenter
     length = 240
     if entry.tweet?
       @template.content_tag(:span, "", class: "title-inner") do
-        "#{tweet_name(entry.tweet.main_tweet)} #{@template.content_tag(:span, tweet_screen_name(entry.tweet.main_tweet), class: "light")}".html_safe
+        @template.safe_join([tweet_name(entry.tweet.main_tweet), @template.content_tag(:span, tweet_screen_name(entry.tweet.main_tweet), class: "light")], " ")
       end
     elsif entry.micropost?
       @template.content_tag(:span, "", class: "title-inner") do
-        "#{entry.micropost.author_name} #{@template.content_tag(:span, entry.micropost.author_display_username, class: "light")}".html_safe
+        @template.safe_join([entry.micropost.author_name, @template.content_tag(:span, entry.micropost.author_display_username, class: "light")], " ")
       end
     elsif title?
       text = sanitized_title

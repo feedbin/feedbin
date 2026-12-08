@@ -233,4 +233,16 @@ class EntryPresenterTest < ActionView::TestCase
 
     assert_nil presenter_for(entry).api_original
   end
+
+
+  # The name is whatever a JSON Feed put in author.name.
+  test "title escapes a micropost author's name" do
+    entry = micropost_entry
+    entry.update!(data: entry.data.deep_merge("author" => {"name" => "<img src=x onerror=alert(1)>"}))
+
+    title = Nokogiri::HTML5.fragment(presenter_for(Entry.find(entry.id)).title)
+
+    assert_empty title.css("img")
+    assert_includes title.text, "<img src=x onerror=alert(1)>"
+  end
 end
