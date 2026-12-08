@@ -28,18 +28,19 @@ class ChapterParser
     response.body.each do |chunk|
       tempfile.write(chunk)
       chunk.clear
-      if !response.headers[:content_range] && tempfile.size > MAX_SIZE
-        break
-      end
+      # Whatever the headers say: Content-Range is the server's claim that it
+      # honoured the range, not a limit on what it goes on to send.
+      break if tempfile.size > MAX_SIZE
     end
-    tempfile.open
-    tempfile.rewind
+    tempfile.flush
 
     command = "ffprobe -i %<file>s -print_format json -show_chapters -loglevel error"
     arguments = { file: Shellwords.escape(tempfile.path) }
     out, _, status = Open3.capture3(command % arguments)
     data = JSON.load(out)
     chapters = data.safe_dig("chapters")
+  ensure
+    tempfile&.close!
   end
 
   def request

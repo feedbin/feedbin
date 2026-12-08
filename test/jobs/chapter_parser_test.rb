@@ -42,4 +42,24 @@ class ChapterParserTest < ActiveSupport::TestCase
       assert_nothing_raised { parser.perform(entry.id) }
     end
   end
+
+
+  # A Content-Range header is the server's word that it honoured the range,
+  # and the server is whoever a feed's enclosure names.
+  test "stops reading at the size limit whatever the response headers say" do
+    chunk = "a" * 1.kilobyte
+    response = Struct.new(:headers, :body).new({content_range: "bytes 0-1/2"}, Array.new(50) { chunk.dup })
+    probed = nil
+    parser = ChapterParser.new
+
+    ChapterParser.stub_const(:MAX_SIZE, 4.kilobytes) do
+      parser.stub(:request, response) do
+        Open3.stub(:capture3, ->(command) { probed = File.size(command[/-i (\S+)/, 1]); ["{}", "", nil] }) do
+          parser.parse_chapters
+        end
+      end
+    end
+
+    assert_equal 5.kilobytes, probed
+  end
 end
