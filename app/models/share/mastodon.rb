@@ -25,8 +25,7 @@ class Share::Mastodon < Share::Service
     response = HTTP.timeout(write: 5, connect: 5, read: 5)
       .headers(headers)
       .post(@client.client.connection.build_url("/api/v1/statuses"),
-        json: params.slice(:status, :spoiler_text, :visibility),
-        socket_class: Feedkit::PrivateAddressCheck::Socket)
+        json: params.slice(:status, :spoiler_text, :visibility))
 
     response.status.code
   rescue HTTP::Error, OpenSSL::SSL::SSLError, Feedkit::PrivateNetworkAddress
@@ -57,7 +56,7 @@ class Share::Mastodon < Share::Service
         redirect_uris: redirect_uri(uri.host),
         scopes: "write:statuses",
         website: ENV["PUSH_URL"]
-      }, socket_class: Feedkit::PrivateAddressCheck::Socket).parse
+      }).parse
 
       server = OauthServer.create_with(data: data).find_or_create_by(host: uri.host)
     end
@@ -82,7 +81,6 @@ class Share::Mastodon < Share::Service
     oauth_client = client(server.data["client_id"], server.data["client_secret"], host)
     # A token exchange is one POST. Do not follow redirects with credentials.
     response = HTTP.timeout(connect: 5, write: 5, read: 5).post(oauth_client.token_url,
-      socket_class: Feedkit::PrivateAddressCheck::Socket,
       form: {
         client_id: oauth_client.id,
         client_secret: oauth_client.secret,

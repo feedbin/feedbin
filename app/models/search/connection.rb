@@ -238,7 +238,9 @@ module Search
 
     def connection
       @connection ||= begin
-        client = HTTP
+        # Elasticsearch is on the private network, which the default socket
+        # (config/initializers/http_socket.rb) refuses.
+        client = HTTP::Session.new(socket_class: ::TCPSocket)
           .use(instrumentation: { instrumenter: ActiveSupport::Notifications.instrumenter, namespace: "search" })
           .persistent(@url)
           .headers(content_type: "application/json")

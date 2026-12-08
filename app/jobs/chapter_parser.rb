@@ -64,6 +64,6 @@ class ChapterParser
       http = http.basic_auth(**basic_auth)
     end
 
-    http.get(@url, socket_class: Feedkit::PrivateAddressCheck::Socket)
+    http.get(@url)
   end
 end

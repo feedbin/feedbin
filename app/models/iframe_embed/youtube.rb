@@ -11,7 +11,7 @@ class IframeEmbed::Youtube < IframeEmbed
     url = data["thumbnail_url"].sub "hqdefault", "maxresdefault"
     status = Rails.cache.fetch("youtube_thumb_status:#{Digest::SHA1.hexdigest(url)}") {
       HTTP.timeout(write: 5, connect: 5, read: 5)
-        .head(url, socket_class: Feedkit::PrivateAddressCheck::Socket).status
+        .head(url).status
     }
     if status == 200
       url

@@ -33,11 +33,7 @@ module WebSub
     end
 
     def request(url, mode)
-      # The hub url comes out of the feed document, and this body carries
-      # hub.secret and hub.callback, so the socket refuses any host that is not
-      # routable on the public internet.
       HTTP.timeout(write: 5, connect: 5, read: 5).follow(max_hops: 2).post(url,
-        socket_class: Feedkit::PrivateAddressCheck::Socket,
         form: {
           "hub.mode"     => mode,
           "hub.verify"   => "async",

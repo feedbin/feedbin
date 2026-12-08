@@ -31,26 +31,12 @@ module Api
       private
 
       def receipt_response(receipt_data, iap_endpoint)
-        body = {"receipt-data" => receipt_data}.to_json
+        # This runs in a request thread, so every phase has a deadline.
+        response = HTTP.timeout(write: 5, connect: 5, read: 10)
+          .headers(accept: "application/json")
+          .post(iap_endpoint, json: {"receipt-data" => receipt_data})
 
-        uri = URI(iap_endpoint)
-        http = Net::HTTP.new(uri.host, uri.port)
-        http.use_ssl = true
-        http.verify_mode = OpenSSL::SSL::VERIFY_PEER
-        # Net::HTTP waits 60 seconds per phase by default, and this runs in a
-        # request thread.
-        http.open_timeout = 5
-        http.write_timeout = 5
-        http.read_timeout = 10
-
-        request = Net::HTTP::Post.new(uri.request_uri)
-        request["Accept"] = "application/json"
-        request["Content-Type"] = "application/json"
-        request.body = body
-
-        response = http.request(request)
-
-        JSON.parse(response.body)
+        JSON.parse(response.to_s)
       end
 
       def error_codes
