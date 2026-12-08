@@ -44,6 +44,47 @@ class HarvestLinksTest < ActiveSupport::TestCase
     end
   end
 
+  test "saves a YouTube link from its stored video instead of extracting it" do
+    entry = youtube_link_entry("AAA")
+    Embed.create!(source: :youtube_video, provider_id: "AAA", data: {"snippet" => {"title" => "A video", "channelTitle" => "A channel", "publishedAt" => "2026-12-07T00:00:00Z"}})
+
+    HarvestLinks.new.perform(entry.id)
+
+    page = entry.reload.data.dig("saved_pages", "https://www.youtube.com/watch?v=AAA", "result")
+    assert_equal "A video", page["title"]
+    assert_equal "A channel", page["author"]
+    assert_equal "www.youtube.com", page["domain"]
+    assert_nil page["content"]
+    assert_equal "AAA", entry.linked_video_id
+    assert_nil entry.rendering.extracted, "a video has no article to show"
+  end
+
+  test "saves a YouTube link from oEmbed when the video is not stored yet" do
+    entry = youtube_link_entry("BBB")
+    stub_request(:get, "https://www.youtube.com/oembed")
+      .with(query: {url: "https://youtu.be/BBB", format: "json"})
+      .to_return(body: {title: "From oEmbed", author_name: "Someone"}.to_json)
+
+    HarvestLinks.new.perform(entry.id)
+
+    page = entry.reload.data.dig("saved_pages", "https://www.youtube.com/watch?v=BBB", "result")
+    assert_equal "From oEmbed", page["title"]
+    assert_equal "Someone", page["author"]
+  end
+
+  test "saves a YouTube link without a title when YouTube does not answer" do
+    entry = youtube_link_entry("CCC")
+    stub_request(:get, "https://www.youtube.com/oembed")
+      .with(query: {url: "https://youtu.be/CCC", format: "json"})
+      .to_return(status: 404)
+
+    HarvestLinks.new.perform(entry.id)
+
+    page = entry.reload.data.dig("saved_pages", "https://www.youtube.com/watch?v=CCC", "result")
+    assert_nil page["title"]
+    assert_equal "www.youtube.com", page["domain"]
+  end
+
   test "should ignore links to itself" do
     xml = File.read(support_file("microposts.xml"))
     parsed = Feedkit::Parser::XMLFeed.new(xml, "http://example.com")
@@ -93,5 +134,15 @@ class HarvestLinksTest < ActiveSupport::TestCase
     assert job.extract_candidate?("https://notexample.com/story")
     assert job.extract_candidate?("https://example.com.evil.test/story")
     assert job.extract_candidate?("https://twitter.company.example/story")
+  end
+
+  private
+
+  def youtube_link_entry(video_id)
+    xml = File.read(support_file("microposts.xml"))
+    parsed = Feedkit::Parser::XMLFeed.new(xml, "http://example.com")
+    entry = Feed.create_from_parsed_feed(parsed).entries.first
+    entry.update!(content: %(<p>A video <a href="https://www.youtube.com/watch?v=#{video_id}">https://www.youtube.com/watch?v=#{video_id}</a></p>))
+    entry
   end
 end

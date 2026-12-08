@@ -355,6 +355,8 @@ class ContentFormatter
     return nil unless pages.respond_to?(:each)
     rendered = pages.each_with_object({}) do |(url, data), hash|
       next unless data.respond_to?(:dig) && data["result"]
+      # A YouTube page has no article (HarvestLinks#youtube_page).
+      next if data.dig("result", "content").blank?
       hash[url] = render(:api, MercuryParser.new(nil, data: data).content, base_url: url)
     rescue => exception
       Rails.logger.info { "ContentFormatter.extracted failed entry=#{entry.id} url=#{url} #{exception.inspect}" }

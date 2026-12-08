@@ -12,7 +12,7 @@ class HarvestLinks
     end
 
     if url = urls&.first
-      page = MercuryParser.parse(url)
+      page = youtube_page(url) || MercuryParser.parse(url)
       @entry.data["saved_pages"] = {url => page.to_h}
       @entry.data["urls"] = urls
       @entry.save!
@@ -64,6 +64,35 @@ class HarvestLinks
     # Regexp.escape(nil) took the whole job down instead.
     return false if @entry.hostname.present? && same_host?(parsed.host, @entry.hostname)
     true
+  end
+
+  # YouTube answers the extract service with a "Please update your browser"
+  # page, so a video's page is made from its stored Embed, or from YouTube's
+  # oEmbed when the video has not been harvested yet. It has no content: the
+  # apps play the video after the post (Entry#linked_video_id) instead.
+  def youtube_page(url)
+    return unless (match = IframeEmbed::Youtube.recognize_url?(url))
+
+    snippet = Embed.youtube_video.find_by(provider_id: match[1])&.data&.safe_dig("snippet")
+    oembed = youtube_oembed(url) unless snippet&.dig("title")
+    result = {
+      "title" => snippet&.dig("title") || oembed&.dig("title"),
+      "author" => snippet&.dig("channelTitle") || oembed&.dig("author_name"),
+      "date_published" => snippet&.dig("publishedAt"),
+      "domain" => Addressable::URI.parse(url).host,
+      "url" => url,
+      "content" => nil
+    }
+    MercuryParser.new(url, data: {"result" => result, "url" => url})
+  end
+
+  # nil when YouTube does not answer: UrlCache hands back a nil body then.
+  def youtube_oembed(url)
+    embed = IframeEmbed::Youtube.new(url)
+    embed.fetch
+    embed.data
+  rescue JSON::ParserError, TypeError
+    nil
   end
 
   # Both patterns used to be unanchored, with an unescaped dot, so example.com
