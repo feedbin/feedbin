@@ -425,4 +425,17 @@ class ContentFormatterTest < ActiveSupport::TestCase
   ensure
     originals.each { |k, v| ENV[k] = v }
   end
+
+
+  # bigfoot.js builds its footnote button by substituting an anchor's id into
+  # an HTML string, so an id is markup by the time it reaches the page.
+  test "format! drops an id or name that could not be a plain identifier" do
+    payload = %(<p>x<a id='x"><img src=x onerror=alert(1)>' name='y"><b>' href="#fn:1">1</a></p><ol><li id="fn:1">note</li></ol>)
+    result = Nokogiri::HTML5.fragment(ContentFormatter.format!(payload, @entry))
+
+    anchor = result.at_css("a")
+    assert_nil anchor["id"]
+    assert_nil anchor["name"]
+    assert_equal "fn:1", result.at_css("li")["id"], "footnote targets keep their ids"
+  end
 end

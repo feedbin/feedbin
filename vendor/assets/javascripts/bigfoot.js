@@ -60,7 +60,10 @@
         _results = [];
         for (i = _i = 0, _ref = footnotes.length; 0 <= _ref ? _i < _ref : _i > _ref; i = 0 <= _ref ? ++_i : --_i) {
           footnoteContent = removeBackLinks($(footnotes[i]).html().trim(), $(finalFNLinks[i]).data("footnote-backlink-ref"));
-          footnoteContent = footnoteContent.replace(/"/g, "&quot;").replace(/&lt;/g, "&ltsym;").replace(/&gt;/g, "&gtsym;");
+          // Feedbin: & first, so the attribute decodes back to exactly this HTML.
+          // Escaping only the quotes made a quote inside an attribute value
+          // indistinguishable from the one that ends it.
+          footnoteContent = footnoteContent.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
           footnoteIDNum += 1;
           footnoteButton = "";
           $relevantFNLink = $(finalFNLinks[i]);
@@ -176,7 +179,8 @@
         refMatches = refRegex.exec(string);
         while (refMatches) {
           if (refMatches[1]) {
-            refReplaceText = $referenceElement.attr(refMatches[1]) || "";
+            // Feedbin: the value lands inside an attribute of the markup.
+            refReplaceText = ($referenceElement.attr(refMatches[1]) || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/'/g, "&#39;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
             string = string.replace("{{" + referenceKeyword + ":" + refMatches[1] + "}}", refReplaceText);
           }
           refMatches = refRegex.exec(string);
