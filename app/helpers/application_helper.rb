@@ -218,8 +218,10 @@ module ApplicationHelper
     number_to_human(number, format: "%n%u", precision: 2, units: {thousand: "K", million: "M", billion: "B"})
   end
 
+  # Plain text for an XML element, escaped by the template. It was written
+  # raw into a CDATA section, which a "]]>" in the content closes.
   def xml_format(content, entry)
-    raw(ContentFormatter.absolute_source(content, entry))
+    String.new(ContentFormatter.absolute_source(content, entry).to_s)
   end
 
   def seconds_to_timestamp(seconds)

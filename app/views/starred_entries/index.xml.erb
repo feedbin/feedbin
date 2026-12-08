@@ -1,4 +1,4 @@
-<% cache [@user.id, @entries, "v3"] do %>
+<% cache [@user.id, @entries, "v4"] do %>
 <?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
@@ -8,8 +8,8 @@
     <link><%= root_url %></link>
     <% @entries.each do |entry| %>
     <item>
-      <title><![CDATA[<%= xml_format(entry.title, entry) %>]]></title>
-      <description><![CDATA[<%= xml_format(entry.content, entry) %>]]></description>
+      <title><%= xml_format(entry.title, entry) %></title>
+      <description><%= xml_format(entry.content, entry) %></description>
       <pubDate><%= entry.published.to_formatted_s(:rfc822) %></pubDate>
       <link><%= entry.fully_qualified_url %></link>
       <dc:creator><%= entry.feed.title %></dc:creator>

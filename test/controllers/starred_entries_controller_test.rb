@@ -57,4 +57,19 @@ class StarredEntriesControllerTest < ActionController::TestCase
     end
     assert_response :not_found
   end
+
+
+  # The feed is public and served from the app's own origin, where a browser
+  # runs an XHTML-namespaced script found in any XML document.
+  test "index keeps entry markup inside its element" do
+    breakout = %(<!--]]></description><x:script xmlns:x="http://www.w3.org/1999/xhtml">alert(1)</x:script><description><![CDATA[-->)
+    @entries.first.update!(title: breakout, content: "<p>hi</p>#{breakout}")
+    @user.update!(starred_feed_enabled: "1")
+
+    get :index, params: {starred_token: @user.starred_token}, format: :xml
+
+    document = Nokogiri::XML(response.body) { |config| config.strict }
+    assert_empty document.xpath("//*[local-name()='script']")
+    assert_includes document.xpath("//item/description").map(&:text).join, "<p>hi</p>"
+  end
 end
