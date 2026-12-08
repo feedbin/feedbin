@@ -144,4 +144,44 @@ class WebPushNotificationSendTest < ActiveSupport::TestCase
 
     assert_equal ["WebPushNotificationSend#TopicDisallowed"], reported.map { _1[:error_class] }
   end
+
+
+  def browser_device(user, endpoint)
+    Feedbin::Application.config.vapid_key = WebPush::VapidKey.from_keys('BB37UCyc8LLX4PNQSe-04vSFvpUWGrENubUaslVFM_l5TxcGVMY0C3RXPeUJAQHKYlcOM2P4vTYmkoo0VZGZTM4=', 'OPrw1Sum3gRoL4-DXfSCC266r-qfFSRZrnj8MgIhRHg=')
+    user.devices.create!(
+      token: endpoint,
+      device_type: :browser,
+      data: {endpoint: endpoint, keys: {p256dh: 'BN4GvZtEZiZuqFxSKVZfSfluwKBD7UxHNBmWkfiZfCtgDE8Bwh-_MtLXbBxTBAWH9r7IPKL0lhdcaqtL1dfxU5E=', auth: 'Q2BoAjC09xH3ywDLNJr-dA=='}}
+    )
+  end
+
+  test "a browser push is delivered to its endpoint" do
+    delivery = stub_request(:post, "https://push.example.com/abc").to_return(status: 201)
+    browser_device(@users.first, "https://push.example.com/abc")
+
+    assert_no_difference -> { Device.count } do
+      WebPushNotificationSend.new.perform([@users.first.id], @entries.first.id, false)
+    end
+
+    assert_requested delivery
+  end
+
+  # The endpoint is whatever the browser, or anyone posing as one, registered.
+  # 127.0.0.1 reaches the real socket layer because WebMock allows localhost.
+  test "a browser endpoint at a private address is not connected to, and is removed" do
+    browser_device(@users.first, "https://127.0.0.1:9/push")
+
+    assert_difference -> { Device.count }, -1 do
+      WebPushNotificationSend.new.perform([@users.first.id], @entries.first.id, false)
+    end
+  end
+
+  test "a browser endpoint that is not https is removed without a request" do
+    browser_device(@users.first, "http://push.example.com/abc")
+
+    assert_difference -> { Device.count }, -1 do
+      WebPushNotificationSend.new.perform([@users.first.id], @entries.first.id, false)
+    end
+    assert_not_requested :post, "http://push.example.com/abc"
+  end
 end

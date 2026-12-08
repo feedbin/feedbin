@@ -122,29 +122,13 @@ class WebPushNotificationSend
       message[:payload][:icon] = entry.processed_image
     end
 
-    WebPush.payload_send(
-      endpoint: device.data["endpoint"],
-      message: JSON.generate(message),
-      p256dh: device.data["keys"]["p256dh"],
-      auth: device.data["keys"]["auth"],
-      urgency: "high",
-      ttl: 1.hour.to_i,
-      vapid: {
-        subject: "mailto:#{ENV["FROM_ADDRESS"]}",
-        pem: Feedbin::Application.config.vapid_key.to_pem
-      }
-    )
-
-  rescue WebPush::ExpiredSubscription, WebPush::InvalidSubscription, WebPush::Unauthorized => exception
+    WebPushDelivery.new(device, JSON.generate(message)).deliver
+  rescue WebPushDelivery::Gone => exception
     device.destroy
     ErrorService.notify(
-      error_class: exception.to_s,
+      error_class: exception.class.to_s,
       error_message: exception.message,
-      context: {
-        response: exception.response,
-        host: exception.host,
-        user: device.user_id
-      }
+      context: {user: device.user_id}
     )
   rescue => exception
     ErrorService.notify(exception)

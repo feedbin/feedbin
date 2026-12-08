@@ -39,4 +39,14 @@ class DevicesControllerTest < ActionController::TestCase
       post :create, params: {device: {data: {endpoint: "HTTPS://push.example.com/ABC"}}}
     end
   end
+
+
+  test "create refuses an endpoint that is not https" do
+    login_as @user
+
+    assert_no_difference -> { Device.count } do
+      post :create, params: {device: {data: {endpoint: "http://push.example.com/abc"}}}
+    end
+    assert_response :bad_request
+  end
 end

@@ -5,6 +5,7 @@ class DevicesController < ApplicationController
     if token.nil?
       head :not_found and return
     end
+    head :bad_request and return unless WebPushDelivery.deliverable?(token)
 
     Device.register(@user, token, {
       token: token,
