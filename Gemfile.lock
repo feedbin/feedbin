@@ -40,7 +40,7 @@ GIT
 
 GIT
   remote: https://github.com/feedbin/feedkit.git
-  revision: 9c6bb6ed773ef64e0ccc4cdd9a9013c4f8a33475
+  revision: bbbfc771f3815e970224ecbeb90267fdbd0ea2a8
   branch: main
   specs:
     feedkit (0.1.0)

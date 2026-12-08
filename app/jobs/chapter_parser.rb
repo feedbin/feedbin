@@ -19,7 +19,7 @@ class ChapterParser
       Sidekiq.logger.info "Found chapters entry=#{@entry.id}"
       @entry.update(chapters:)
     end
-  rescue HTTP::Error, OpenSSL::SSL::SSLError, Feedkit::PrivateNetworkAddress, Addressable::URI::InvalidURIError
+  rescue HTTP::Error, OpenSSL::SSL::SSLError, Feedkit::RefusedHost, Addressable::URI::InvalidURIError
   end
 
   def parse_chapters

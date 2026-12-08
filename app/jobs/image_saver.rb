@@ -16,7 +16,7 @@ class ImageSaver
     # Per image, not per entry: one unreachable host or one src this cannot be
     # made sense of should cost that image, and leave the well-formed ones
     # further down the document archived.
-    rescue HTTP::Error, OpenSSL::SSL::SSLError, Feedkit::PrivateNetworkAddress, Addressable::URI::InvalidURIError
+    rescue HTTP::Error, OpenSSL::SSL::SSLError, Feedkit::RefusedHost, Addressable::URI::InvalidURIError
       next
     ensure
       file.delete if file
@@ -27,7 +27,7 @@ class ImageSaver
     # naming the gem's top-level module read as a broad catch and caught
     # nothing. HTTP::Error is the base class this meant, and is what every other
     # rescue of this gem in the app names.
-  rescue ActiveRecord::RecordNotFound, HTTP::Error, OpenSSL::SSL::SSLError, Feedkit::PrivateNetworkAddress
+  rescue ActiveRecord::RecordNotFound, HTTP::Error, OpenSSL::SSL::SSLError, Feedkit::RefusedHost
   end
 
   private

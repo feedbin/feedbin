@@ -18,7 +18,7 @@ class IframeEmbed::Youtube < IframeEmbed
     else
       data["thumbnail_url"]
     end
-  rescue HTTP::Error, OpenSSL::SSL::SSLError, Feedkit::PrivateNetworkAddress, URI::InvalidURIError
+  rescue HTTP::Error, OpenSSL::SSL::SSLError, Feedkit::RefusedHost, URI::InvalidURIError
     data["thumbnail_url"]
   end
 

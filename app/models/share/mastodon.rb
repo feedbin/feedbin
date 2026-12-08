@@ -28,7 +28,7 @@ class Share::Mastodon < Share::Service
         json: params.slice(:status, :spoiler_text, :visibility))
 
     response.status.code
-  rescue HTTP::Error, OpenSSL::SSL::SSLError, Feedkit::PrivateNetworkAddress
+  rescue HTTP::Error, OpenSSL::SSL::SSLError, Feedkit::RefusedHost
     :unreachable
   end
 
@@ -70,7 +70,7 @@ class Share::Mastodon < Share::Service
         response_type: "code",
         state: state
       )
-  rescue HTTP::Error, OpenSSL::SSL::SSLError, Feedkit::PrivateNetworkAddress, Addressable::URI::InvalidURIError, JSON::ParserError
+  rescue HTTP::Error, OpenSSL::SSL::SSLError, Feedkit::RefusedHost, Addressable::URI::InvalidURIError, JSON::ParserError
     raise AuthError.new("Invalid response from #{uri&.host || "Mastodon server"}.")
   end
 
@@ -98,7 +98,7 @@ class Share::Mastodon < Share::Service
 
     access_token = OAuth2::AccessToken.from_hash(oauth_client, data)
     {oauth2_token: access_token.to_hash.to_json, mastodon_host: server.host}
-  rescue HTTP::Error, OpenSSL::SSL::SSLError, Feedkit::PrivateNetworkAddress, JSON::ParserError
+  rescue HTTP::Error, OpenSSL::SSL::SSLError, Feedkit::RefusedHost, JSON::ParserError
     raise AuthError.new("Could not connect to the Mastodon server.")
   end
 

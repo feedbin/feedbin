@@ -41,8 +41,8 @@ module WebSub
           "hub.secret"   => @feed.web_sub_secret,
           "hub.callback" => @feed.web_sub_callback
         })
-    rescue Feedkit::PrivateNetworkAddress => exception
-      # A hub that resolves privately will never become valid, so this is logged
+    rescue Feedkit::RefusedHost => exception
+      # A hub that resolves privately or is blocked will never become valid, so this is logged
       # rather than raised: raising would burn the job's whole retry budget.
       Rails.logger.error("WebSub refused hub url=#{url} exception=#{exception.inspect}")
     rescue HTTP::Error, OpenSSL::SSL::SSLError => exception
