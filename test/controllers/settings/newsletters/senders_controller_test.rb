@@ -123,4 +123,21 @@ class Settings::Newsletters::SendersControllerTest < ActionController::TestCase
     )
     [user, token, sender]
   end
+
+
+  # API v2 lets an account store a token string of its choosing under another
+  # purpose, and senders are joined to tokens by that string alone.
+  test "should not reach another account's sender through a token of another purpose" do
+    victim, token, sender = newsletter_sender
+    attacker = users(:ben)
+    attacker.authentication_tokens.icloud.create!(token: token, skip_generate: true)
+
+    login_as attacker
+    assert_no_difference -> { Subscription.count } do
+      patch :update, params: {id: sender.id, newsletter_sender: {token: token, active: "1"}}, xhr: true
+    end
+
+    assert_response :not_found
+    refute attacker.subscriptions.where(feed_id: sender.feed_id).exists?
+  end
 end

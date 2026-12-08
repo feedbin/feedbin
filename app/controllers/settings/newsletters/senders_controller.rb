@@ -19,7 +19,7 @@ class Settings::Newsletters::SendersController < ApplicationController
   end
 
   def update
-    sender = @user.authentication_tokens.find_by_token(params[:newsletter_sender][:token])&.newsletter_senders&.find(params[:id])
+    sender = @user.authentication_tokens.newsletters.find_by_token(params[:newsletter_sender][:token])&.newsletter_senders&.find(params[:id])
 
     head :not_found and return unless sender
 
