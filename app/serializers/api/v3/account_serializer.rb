@@ -115,7 +115,7 @@ module Api
           price: price(@user.plan.price, "USD"),
           renews: !@user.suspended,
           renews_as: nil,
-          current_period_ends_at: nil,
+          current_period_ends_at: @user.next_payment_date&.utc&.iso8601,
           grace_ends_at: nil
         }
       end

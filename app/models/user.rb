@@ -327,6 +327,15 @@ class User < ApplicationRecord
     end
   end
 
+  # When Stripe next charges the account: the end of the subscription's
+  # period in its last paid invoice. Nil for a plan Stripe doesn't bill.
+  def next_payment_date
+    return if timed_plan? || app_plan?
+    invoice = billing_events.where(event_type: "invoice.payment_succeeded").max_by { it.event_object["date"] }
+    line = invoice&.event_object&.dig("lines", "data")&.reverse&.find { it.safe_dig("type") == "subscription" }
+    line && Time.at(line["period"]["end"]).utc.to_datetime
+  end
+
   def timed_plan_expired?
     timed_plan? && expires_at.past?
   end

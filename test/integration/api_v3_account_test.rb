@@ -30,6 +30,22 @@ class ApiV3AccountTest < ActionDispatch::IntegrationTest
     assert_nil body["receipt_info"]
   end
 
+  test "a web subscriber's billing says when Stripe next charges: the end of the period last paid for" do
+    StripeMock.start
+    event = StripeMock.mock_webhook_event("invoice.payment_succeeded", {customer: @user.customer_id})
+    BillingEvent.create!(info: event.as_json)
+    line = event.as_json.dig("data", "object", "lines", "data").reverse.find { it["type"] == "subscription" }
+
+    get "/v3/account", headers: bearer
+
+    assert_response :success
+    billing = JSON.parse(response.body)["plan"]["billing"]
+    assert_equal "web", billing["source"]
+    assert_equal Time.at(line["period"]["end"]).utc.iso8601, billing["current_period_ends_at"]
+  ensure
+    StripeMock.stop
+  end
+
   test "reads and writes the receipt info the web's receipts print" do
     @user.update!(receipt_info: "")
     get "/v3/account", headers: bearer
