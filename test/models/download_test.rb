@@ -45,4 +45,17 @@ class DownloadTest < ActiveSupport::TestCase
   ensure
     download&.delete
   end
+
+
+  test "gives up on a file over the size limit" do
+    url = "http://example.com/huge.png"
+    stub_request(:get, url).to_return(status: 200, body: "a" * 2.kilobytes)
+    download = Download.new(url)
+
+    Download.stub_const(:MAX_SIZE, 1.kilobyte) do
+      assert_raises(Download::TooLarge) { download.download }
+    end
+  ensure
+    download&.delete
+  end
 end

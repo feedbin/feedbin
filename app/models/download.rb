@@ -1,4 +1,11 @@
 class Download
+  # An HTTP::Error, so a caller that already gives up on a failed download
+  # gives up on this one.
+  class TooLarge < HTTP::Error; end
+
+  # An image out of entry content.
+  MAX_SIZE = 20.megabytes
+
   attr_reader :url, :response
 
   def initialize(url, directory = nil)
@@ -21,9 +28,13 @@ class Download
   def download
     File.open(file_path, "wb") do |f|
       # Stream into the caller's filename.
-      @response = HTTP.timeout(write: 5, connect: 5, read: 20).follow(max_hops: 5)
+      @response = HTTP.timeout(write: 5, connect: 5, read: 20, global: 120).follow(max_hops: 5)
         .get(url)
-      @response.body.each { |chunk| f.write(chunk) }
+      written = 0
+      @response.body.each do |chunk|
+        written += f.write(chunk)
+        raise TooLarge, "#{url} is over #{MAX_SIZE} bytes" if written > MAX_SIZE
+      end
     end
     file_path
   end

@@ -81,4 +81,15 @@ class UrlCacheTest < ActiveSupport::TestCase
     stub_request(:get, url).to_return(status: 200, body: "a different page")
     assert_equal "the real page", UrlCache.new(url).body
   end
+
+
+  test "a body over the size limit is not read to the end or cached" do
+    url = "http://example.com/oembed-#{SecureRandom.hex(6)}"
+    stub_request(:get, url).to_return(status: 200, body: "a" * 2.kilobytes)
+
+    UrlCache.stub_const(:MAX_SIZE, 1.kilobyte) do
+      assert_nil UrlCache.new(url).body
+    end
+    assert_nil Rails.cache.read(UrlCache.new(url).cache_key)
+  end
 end
