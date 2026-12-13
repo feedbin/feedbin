@@ -22,4 +22,25 @@ class PodcastSubscriptionTest < ActiveSupport::TestCase
     refute podcast_subscription.filtered?("filter me")
     assert podcast_subscription.filtered?("not a match")
   end
+
+  # A new episode joins the queue server side; without the subscription's
+  # playlist it landed in the plain queue, and the apps' sync then pulled a
+  # downloaded episode back out of the playlist the show is assigned to.
+  test "a new episode is queued into the subscription's playlist" do
+    subscription = podcast_subscriptions(:ben_daring_fireball)
+    playlist = subscription.user.playlists.create!(title: "Commute")
+    subscription.update!(playlist: playlist)
+
+    entry = subscription.feed.entries.create!(
+      title: "Episode",
+      url: "http://example.com/ep",
+      public_id: SecureRandom.hex,
+      entry_id: SecureRandom.hex,
+      data: {"enclosure_url" => "http://example.com/ep.mp3", "enclosure_type" => "audio/mpeg"}
+    )
+    entry.send(:mark_as_unplayed)
+
+    queued = subscription.user.queued_entries.find_by!(entry: entry)
+    assert_equal playlist.id, queued.playlist_id
+  end
 end

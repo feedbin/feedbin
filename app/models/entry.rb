@@ -526,7 +526,7 @@ class Entry < ApplicationRecord
 
     subscriptions.each do |subscription|
       if subscription.subscribed? && !subscription.filtered?(podcast_search_data)
-        queued_entries.push QueuedEntry.new(user_id: subscription.user_id, feed_id: feed_id, entry_id: id, order: Time.now.to_i, progress: 0, duration: audio_duration.to_i)
+        queued_entries.push QueuedEntry.new(user_id: subscription.user_id, feed_id: feed_id, entry_id: id, playlist_id: subscription.playlist_id, order: Time.now.to_i, progress: 0, duration: audio_duration.to_i)
         notification_ids.push subscription.user_id
       elsif subscription.bookmarked?
         notification_ids.push subscription.user_id
