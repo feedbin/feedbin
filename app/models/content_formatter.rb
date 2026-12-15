@@ -190,6 +190,7 @@ class ContentFormatter
         HTML::Pipeline::SrcFixer,
         HTML::Pipeline::IframeFilter,
         ContentFilters::GhostCard,
+        ContentFilters::TableScroll,
         (HTML::Pipeline::CamoFilter if camo?)
       ].compact
     end
@@ -281,7 +282,7 @@ class ContentFormatter
   # The version stored renderings are written with. A stored rendering with
   # another version is re-rendered on read. Bump it with any change that
   # alters output; the fingerprint test fails until you do.
-  VERSION = 8
+  VERSION = 9
 
   # redcarpet paragraphs text entries; addressable normalizes every URL the
   # filters rewrite.

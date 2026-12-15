@@ -74,6 +74,23 @@ $color-base: (
   midnight: $theme-color-midnight-base,
 );
 
+// The edge shadows of a table that scrolls (.table-scroll): covers in the
+// theme's base color over a shadow, darker on the dark themes.
+@function table-scroll-shadow($base, $shadow) {
+  @return linear-gradient(to right, $base 30%, rgba($base, 0)),
+    linear-gradient(to left, $base 30%, rgba($base, 0)),
+    radial-gradient(farthest-side at 0 50%, $shadow, transparent),
+    radial-gradient(farthest-side at 100% 50%, $shadow, transparent);
+}
+
+$table-scroll-shadows: (
+  debug: table-scroll-shadows,
+  day: table-scroll-shadow($theme-color-base, rgba(0, 0, 0, 0.18)),
+  sunset: table-scroll-shadow($theme-color-sunset-base, rgba(0, 0, 0, 0.18)),
+  dusk: table-scroll-shadow($theme-color-dusk-base, rgba(0, 0, 0, 0.6)),
+  midnight: table-scroll-shadow($theme-color-midnight-base, rgba(0, 0, 0, 0.8)),
+);
+
 $color-contrast-100: (
   debug: color-contrast-100,
   day: $theme-color-100,
@@ -3342,6 +3359,54 @@ $feed-title-width: 115px;
 
   th {
     text-align: left;
+  }
+
+  // ContentFilters::TableScroll wraps each table so one wider than the
+  // column scrolls sideways on its own.
+  .table-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+    margin-bottom: 20px;
+    // iOS hides scrollbars, so a shadow marks an edge with more table past
+    // it. The covers scroll with the table and hide the shadow at its ends.
+    background-repeat: no-repeat;
+    background-size: 40px 100%, 40px 100%, 14px 100%, 14px 100%;
+    background-position: left center, right center, left center, right center;
+    background-attachment: local, local, scroll, scroll;
+    @include background-image($table-scroll-shadows);
+    > table {
+      margin-bottom: 0;
+    }
+    td,
+    th {
+      font-variant-numeric: tabular-nums;
+    }
+    // In a table of up to three columns, such as a list of keys and values,
+    // a long hash or URL wraps instead of widening the table. Wider tables
+    // keep their words whole and scroll, since breaking anywhere there
+    // splits ordinary words across lines.
+    table:not(:has(tr > :nth-child(4))) {
+      td,
+      th {
+        overflow-wrap: anywhere;
+        min-width: 5em;
+      }
+    }
+    @media (max-width: $small-breakpoint) {
+      font-size: 90%;
+      // A phone column squeezes a table of four or more columns until
+      // nearly every cell wraps. Let cells keep their width up to 12em
+      // and scroll the table instead; narrower ones still fill the column.
+      table:has(tr > :nth-child(4)) {
+        width: max-content;
+        min-width: 100%;
+        max-width: none;
+        td,
+        th {
+          max-width: 12em;
+        }
+      }
+    }
   }
 
   .text {
