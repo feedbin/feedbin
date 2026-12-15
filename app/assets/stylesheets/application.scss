@@ -3381,28 +3381,21 @@ $feed-title-width: 115px;
     th {
       font-variant-numeric: tabular-nums;
     }
-    // In a table of up to three columns, such as a list of keys and values,
-    // a long hash or URL wraps instead of widening the table. Wider tables
-    // keep their words whole and scroll, since breaking anywhere there
-    // splits ordinary words across lines.
-    table:not(:has(tr > :nth-child(4))) {
-      td,
-      th {
+    // Let long values wrap in key/value tables.
+    > table:not(:has(> :is(thead, tbody, tfoot) > tr > :nth-child(3))) {
+      > :is(thead, tbody, tfoot) > tr > :is(td, th) {
         overflow-wrap: anywhere;
         min-width: 5em;
       }
     }
     @media (max-width: $small-breakpoint) {
       font-size: 90%;
-      // A phone column squeezes a table of four or more columns until
-      // nearly every cell wraps. Let cells keep their width up to 12em
-      // and scroll the table instead; narrower ones still fill the column.
-      table:has(tr > :nth-child(4)) {
+      // Give prose and data columns room to wrap at word boundaries.
+      > table:has(> :is(thead, tbody, tfoot) > tr > :nth-child(3)) {
         width: max-content;
         min-width: 100%;
         max-width: none;
-        td,
-        th {
+        > :is(thead, tbody, tfoot) > tr > :is(td, th) {
           max-width: 12em;
         }
       }
