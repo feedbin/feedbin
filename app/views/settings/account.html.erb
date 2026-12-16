@@ -68,22 +68,6 @@
     <p class="mb-4">Canceling your account will end your subscription immediately. All of your data will be deleted. You will receive a confirmation email with your feed subscriptions attached. <strong>You cannot undo this</strong>.</p>
   <% end %>
 
-  <% if @last_payment %>
-      <%= render Settings::ControlGroupComponent.new class: "mb-4" do |group| %>
-        <% group.item do %>
-          <%= check_box_tag :billing_event_id, Rails.application.message_verifier(:billing_event_id).generate(@last_payment.id), false, class: "peer" %>
-          <%= label_tag :billing_event_id, class: "group" do %>
-            <%= render Settings::ControlRowComponent.new do |row| %>
-              <% row.title do %>
-                Also refund my recent <strong><%= number_to_currency((@last_payment.event_object["amount"].to_f / 100), precision: 0) %></strong> payment
-              <% end %>
-              <% row.control { render Form::SwitchComponent.new } %>
-            <% end %>
-          <% end %>
-        <% end %>
-      <% end %>
-  <% end %>
-
   <%= render Settings::ButtonRowComponent.new do %>
     <%= f.submit "Cancel Account", class: "button button-secondary", data: { confirm: "Are you sure?" } %>
   <% end %>

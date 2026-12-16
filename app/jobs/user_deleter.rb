@@ -2,7 +2,9 @@ class UserDeleter
   include Sidekiq::Worker
   sidekiq_options queue: :default_critical
 
-  def perform(user_id, signed_id = nil)
+  # Takes and ignores a second argument: jobs enqueued before refunds were
+  # removed carry one, and must still close the account.
+  def perform(user_id, *)
     @user = User.find(user_id)
     # Render the export while the associations still exist, but deliver it
     # after the account is gone: the user has already been signed out and told
@@ -11,25 +13,8 @@ class UserDeleter
     email = @user.email
     opml = subscriptions_opml
     stores = @user.store_subscriptions.select(&:renews?).map(&:store).uniq
-    refund_payment(signed_id)
     @user.destroy
     email_subscriptions(email, opml, stores)
-  end
-
-  def refund_payment(signed_id)
-    begin
-      id = Rails.application.message_verifier(:billing_event_id).verify(signed_id)
-    rescue
-      id = nil
-    end
-
-    if billing_event = @user.billing_events.find_by_id(id)
-      Stripe::Refund.create(charge: billing_event.event_object["id"])
-      Librato.increment("user.refund.accepted")
-    else
-      Librato.increment("user.refund.declined")
-    end
-  rescue Stripe::InvalidRequestError
   end
 
   def subscriptions_opml
