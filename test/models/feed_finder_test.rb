@@ -107,4 +107,30 @@ class FeedFinderTest < ActiveSupport::TestCase
       FeedFinder.new("http://127.0.0.1:9/").response
     end
   end
+
+  # Pitchfork kills a request at 30 seconds. Discovery's downloads together
+  # have to finish well inside that.
+  test "the page download is bounded by the discovery budget" do
+    timeouts = []
+    download = ->(_url, **options) { timeouts << options[:timeout]; raise Feedkit::TimeoutError, "slow" }
+
+    Feedkit::Request.stub :download, download do
+      assert_equal [], FeedFinder.feeds("https://slow.example.com")
+    end
+
+    assert_in_delta FeedFinder::BUDGET.to_f, timeouts.first[:global], 1
+  end
+
+  # The request has no If-None-Match or If-Modified-Since, so a 304 is the
+  # server misbehaving, and there is no body to look for feeds in.
+  test "a 304 to a plain request finds nothing and reports nothing" do
+    url = "http://not-modified.example.com/feed/"
+    stub_request(:get, url).to_return(status: 304)
+
+    notified = []
+    ErrorService.stub(:notify, ->(exception, *) { notified << exception }) do
+      assert_equal [], FeedFinder.feeds(url)
+    end
+    assert_empty notified
+  end
 end

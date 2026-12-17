@@ -1,19 +1,22 @@
 class Source
   attr_accessor :response, :feeds
 
-  def initialize(response)
+  # deadline: when discovery has to be done by. Each download gets only the
+  # time left, and none starts after it.
+  def initialize(response, deadline: nil)
     @response = response
+    @deadline = deadline
     @feeds = []
   end
 
-  def self.find(*args)
-    source = new(*args)
+  def self.find(...)
+    source = new(...)
     source.find
     source.feeds
   end
 
-  def self.options(*args)
-    source = new(*args)
+  def self.options(...)
+    source = new(...)
     source.options
   end
 
@@ -38,7 +41,14 @@ class Source
   end
 
   def create_from_url!(url)
-    create_from_request!(Feedkit::Request.download(url, block_ssrf: true))
+    create_from_request!(Feedkit::Request.download(url, block_ssrf: true, timeout: timeout))
+  end
+
+  def timeout
+    return nil unless @deadline
+    remaining = @deadline - Time.now
+    raise Feedkit::TimeoutError, "feed discovery ran out of time" unless remaining.positive?
+    {global: remaining}
   end
 
   def create_from_request!(response)

@@ -1,4 +1,8 @@
 class FeedFinder
+  # Discovery runs inside web requests, which Pitchfork stops at 30 seconds.
+  # All of its downloads together get this long.
+  BUDGET = 20.seconds
+
   attr_reader :url, :response, :import_mode
 
   # raise_errors: re-raise failures instead of returning no feeds.
@@ -8,6 +12,7 @@ class FeedFinder
     @username = username
     @password = password
     @raise_errors = raise_errors
+    @deadline = Time.now + BUDGET
   end
 
   def self.feeds(url, **args)
@@ -24,27 +29,27 @@ class FeedFinder
     return [existing_feed] if existing_feed&.recently_downloaded?
 
     if feeds.empty?
-      feeds = Source::ExistingFeed.find(response)
+      feeds = Source::ExistingFeed.find(response, deadline: @deadline)
     end
 
     if feeds.empty?
-      feeds = Source::Xml.find(response)
+      feeds = Source::Xml.find(response, deadline: @deadline)
     end
 
     if feeds.empty? && !import_mode?
-      feeds = Source::MetaLinks.find(response)
+      feeds = Source::MetaLinks.find(response, deadline: @deadline)
     end
 
     if feeds.empty?
-      feeds = Source::KnownPattern.find(response)
+      feeds = Source::KnownPattern.find(response, deadline: @deadline)
     end
 
     if feeds.empty? && !import_mode?
-      feeds = Source::BodyLinks.find(response)
+      feeds = Source::BodyLinks.find(response, deadline: @deadline)
     end
 
     if feeds.empty? && !import_mode?
-      feeds = Source::Guess.find(response)
+      feeds = Source::Guess.find(response, deadline: @deadline)
     end
 
     if feeds.empty? && import_mode? && existing_feed.present?
@@ -74,11 +79,11 @@ class FeedFinder
     feeds = []
 
     if feeds.empty?
-      feeds = Source::MetaLinks.options(response)
+      feeds = Source::MetaLinks.options(response, deadline: @deadline)
     end
 
     if feeds.empty?
-      feeds = Source::BodyLinks.options(response)
+      feeds = Source::BodyLinks.options(response, deadline: @deadline)
     end
 
     feeds
@@ -89,7 +94,12 @@ class FeedFinder
   end
 
   def response
-    @response ||= Feedkit::Request.download(clean_url(url), username: @username, password: @password, block_ssrf: true)
+    @response ||= begin
+      response = Feedkit::Request.download(clean_url(url), username: @username, password: @password, block_ssrf: true, timeout: {global: BUDGET.to_f})
+      # Nothing here is conditional, so a 304 has no body to look in.
+      raise Feedkit::ResponseError.new("304 to a request without conditions", response) if response.status == 304
+      response
+    end
   end
 
   def clean_url(url)

@@ -68,6 +68,8 @@ module Api
           @options = search ? feeds.limit(3) : feeds
           render status: :multiple_choices
         end
+      rescue Feedkit::Unauthorized
+        status_not_found
       rescue => exception
         if Rails.env.production?
           status_not_found

@@ -63,6 +63,20 @@ class Api::V2::SubscriptionsControllerTest < ApiControllerTestCase
     end
   end
 
+  # A feed behind a password is the site's answer, not a failure to report.
+  test "a feed that needs a password is not found" do
+    api_content_type
+    stub_request(:get, "http://www.example.com/private.xml").to_return(status: 401)
+
+    login_as @user
+    ErrorService.stub(:notify, ->(*) { flunk "reported a 401 from the feed" }) do
+      assert_no_difference "Subscription.count" do
+        post :create, params: {feed_url: "www.example.com/private.xml"}, format: :json
+      end
+    end
+    assert_response :not_found
+  end
+
   test "should update subscription" do
     login_as @user
     subscription = @user.subscriptions.first
