@@ -10,7 +10,7 @@ class ErrorService
 
     return unless exception.respond_to?(:message) && exception.respond_to?(:backtrace)
 
-    Rails.logger.error ([exception.message] + exception.backtrace).join($/)
+    Rails.logger.error ([exception.message] + Array(exception.backtrace)).join($/)
   end
 
   def self.context(params)
