@@ -20,6 +20,22 @@ class UsersControllerTest < ActionController::TestCase
     StripeMock.stop
   end
 
+  # A double submit can pass the uniqueness check twice; the index refuses
+  # the second insert.
+  test "a signup that loses the race to the same address shows the form again" do
+    plan = plans(:trial)
+    racing = User.new(email: "example@example.com", password: default_password, plan: plan)
+    def racing.save = raise(ActiveRecord::RecordNotUnique, "duplicate key value violates unique constraint")
+
+    User.stub(:new, racing) do
+      post :create, params: {user: {email: "example@example.com", password: default_password, plan_id: plan.id}}
+    end
+
+    assert_response :success
+    assert_includes racing.errors[:email], "has already been taken"
+    refute signed_in?
+  end
+
   test "returns to the page that asked for sign-in after signing up" do
     StripeMock.start
     plan = plans(:trial)

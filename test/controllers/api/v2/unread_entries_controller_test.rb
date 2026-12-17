@@ -26,6 +26,36 @@ class Api::V2::UnreadEntriesControllerTest < ApiControllerTestCase
     end
   end
 
+  # Two clients can mark the same entry unread at once. Each request writes
+  # only the rows that aren't there yet, so neither hits the unique index.
+  test "marking an entry that is already unread keeps one row" do
+    UnreadEntry.delete_all
+    api_content_type
+    login_as @user
+    entry = @entries.first
+    UnreadEntry.create_from_owners(@user, entry)
+
+    assert_no_difference "UnreadEntry.count" do
+      post :create, params: {unread_entries: [entry.id]}, format: :json
+      assert_response :success
+    end
+    assert_equal [entry.id], parse_json
+  end
+
+  # entries.published is nullable; unreads.published is not.
+  test "an entry without a published time is marked unread" do
+    UnreadEntry.delete_all
+    api_content_type
+    login_as @user
+    entry = @entries.first
+    entry.update_column(:published, nil)
+
+    assert_difference "UnreadEntry.count", +1 do
+      post :create, params: {unread_entries: [entry.id]}, format: :json
+      assert_response :success
+    end
+  end
+
   test "should destroy unread entry" do
     api_content_type
     login_as @user

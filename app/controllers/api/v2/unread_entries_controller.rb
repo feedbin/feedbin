@@ -12,11 +12,12 @@ module Api
       def create
         @user = current_user
         entries = get_valid_entries
-        ActiveRecord::Base.transaction do
-          entries[:valid_entries].each do |entry|
-            UnreadEntry.create(user_id: @user.id, feed_id: entry[:feed_id], entry_id: entry[:entry_id], published: entry[:published], entry_created_at: entry[:created_at])
-          end
+        # One statement that skips rows already there, so a concurrent request
+        # marking the same entry can't hit the unique index.
+        rows = entries[:valid_entries].map do |entry|
+          {user_id: @user.id, feed_id: entry[:feed_id], entry_id: entry[:entry_id], published: entry[:published] || entry[:created_at], entry_created_at: entry[:created_at]}
         end
+        UnreadEntry.insert_all(rows, unique_by: [:user_id, :entry_id]) if rows.any?
         render json: entries[:entry_ids].to_json
       end
 

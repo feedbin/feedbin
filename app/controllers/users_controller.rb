@@ -11,7 +11,7 @@ class UsersController < ApplicationController
 
   def create
     @user = User.new(user_params).with_params(user_params)
-    if @user.save
+    if save_new_user
       log(@user.email)
       Librato.increment("user.trial", source: "signup")
       flash[:one_time_content] = render_to_string(partial: "shared/register_protocol_handlers")
@@ -67,6 +67,15 @@ class UsersController < ApplicationController
   end
 
   private
+
+  # A double submit can pass the email uniqueness check twice, and the index
+  # refuses the second insert.
+  def save_new_user
+    @user.save
+  rescue ActiveRecord::RecordNotUnique
+    @user.errors.add(:email, :taken)
+    false
+  end
 
   def log(user)
     Rails.logger.error("user_created user=#{user} ip=#{request.remote_ip}")
