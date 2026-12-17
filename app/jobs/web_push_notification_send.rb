@@ -11,13 +11,10 @@ class WebPushNotificationSend
     key_id: ENV["APPLE_KEY_ID"]
   }
   APNOTIC_POOL = Apnotic::ConnectionPool.new(apnotic_options, size: 5) { |connection|
+    # APNs closes idle connections; the next push opens a new one.
     connection.on(:error) { |exception|
       Sidekiq.logger.info "ConnectionError exception=#{exception.message}"
-      ErrorService.notify(
-        error_class: "WebPushNotificationSend#ConnectionError",
-        error_message: exception.message,
-        parameters: {exception: exception}
-      )
+      Librato.increment("apns.connection_error")
     }
   }
 
@@ -123,13 +120,10 @@ class WebPushNotificationSend
     end
 
     WebPushDelivery.new(device, JSON.generate(message)).deliver
-  rescue WebPushDelivery::Gone => exception
+  rescue WebPushDelivery::Gone
+    # The usual end of a browser subscription: the user turned it off.
     device.destroy
-    ErrorService.notify(
-      error_class: exception.class.to_s,
-      error_message: exception.message,
-      context: {user: device.user_id}
-    )
+    Librato.increment("web_push.gone")
   rescue => exception
     ErrorService.notify(exception)
     raise unless Rails.env.production?

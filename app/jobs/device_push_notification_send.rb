@@ -12,7 +12,11 @@ class DevicePushNotificationSend
   }
   # Xcode builds register APNs sandbox tokens, which only development serves.
   APNOTIC_POOL = Apnotic::ConnectionPool.public_send(Rails.env.production? ? :new : :development, apnotic_options, size: 5) { |connection|
-    connection.on(:error) { |exception| ErrorService.notify(exception) }
+    # APNs closes idle connections; the next push opens a new one.
+    connection.on(:error) { |exception|
+      Sidekiq.logger.info "ConnectionError exception=#{exception.message}"
+      Librato.increment("apns.connection_error")
+    }
   }
 
   # Reasons that mean the token will never work for its app.

@@ -184,4 +184,17 @@ class WebPushNotificationSendTest < ActiveSupport::TestCase
     end
     assert_not_requested :post, "http://push.example.com/abc"
   end
+
+  # A push service saying the subscription is gone is the normal end of a
+  # browser subscription, not something to report.
+  test "a browser subscription the push service says is gone is removed without reporting" do
+    browser_device(@users.first, "https://push.example.com/gone")
+    stub_request(:post, "https://push.example.com/gone").to_return(status: 410)
+
+    ErrorService.stub(:notify, ->(*) { flunk "reported a gone subscription" }) do
+      assert_difference -> { Device.count }, -1 do
+        WebPushNotificationSend.new.perform([@users.first.id], @entries.first.id, false)
+      end
+    end
+  end
 end
