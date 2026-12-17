@@ -103,8 +103,11 @@ class FeedFinder
   end
 
   def clean_url(url)
-    uri = Addressable::URI.heuristic_parse(url)
+    # "://example.com" has lost its scheme's name; read it as a bare host.
+    uri = Addressable::URI.heuristic_parse(url.to_s.delete_prefix("://"))
     uri.scheme = "http" unless ["http", "https"].include?(uri.scheme)
     Addressable::URI.heuristic_parse(uri.to_s).to_s
+  rescue Addressable::URI::InvalidURIError => exception
+    raise Feedkit::InvalidUrl, exception.message
   end
 end

@@ -133,4 +133,17 @@ class FeedFinderTest < ActiveSupport::TestCase
     end
     assert_empty notified
   end
+
+  test "a url missing its scheme's name is read as http" do
+    assert_equal "http://example.com/feeds/posts/default",
+      FeedFinder.new("://example.com/feeds/posts/default").clean_url("://example.com/feeds/posts/default")
+  end
+
+  test "a url that can't be parsed finds nothing and reports nothing" do
+    notified = []
+    ErrorService.stub(:notify, ->(exception, *) { notified << exception }) do
+      assert_equal [], FeedFinder.feeds("http://example.com:abc/")
+    end
+    assert_empty notified
+  end
 end

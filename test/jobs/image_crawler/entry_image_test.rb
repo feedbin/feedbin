@@ -20,6 +20,13 @@ module ImageCrawler
       end
     end
 
+    # A feed can give an entry a url that is only a scheme.
+    test "an entry url that doesn't parse isn't the feed's domain" do
+      @entry.update_column(:url, "https:")
+
+      assert_nothing_raised { EntryImage.new.perform(@entry.public_id) }
+    end
+
     # Nokogiri's HTML5 parser refuses a tree deeper than 400 elements.
     test "content nested too deep to parse has no images to find" do
       @entry.update_column(:content, "<div>" * 500 + %(<img src="/img">) + "</div>" * 500)

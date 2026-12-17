@@ -76,6 +76,8 @@ module ImageCrawler
       entry_host = Addressable::URI.heuristic_parse(@entry.fully_qualified_url)&.host
       feed_host = @entry.feed.host
       entry_host == feed_host
+    rescue Addressable::URI::InvalidURIError
+      false
     end
 
     # Upload or Dedupe wrote the images row before this callback. The touch
