@@ -88,6 +88,22 @@ class SavePageTest < ActiveSupport::TestCase
     assert_equal "Description", Entry.find_by_url(url).content
   end
 
+  test "reports an unreadable page once, when its retries run out" do
+    entry = create_entry(@user.feeds.first)
+    exception = SavePage::MissingPage.new("Missing page, retrying", entry)
+    notices = []
+    ErrorService.stub(:notify, ->(notice, *) { notices.push(notice) }) do
+      SavePage.sidekiq_retries_exhausted_block.call({"retry_count" => 24}, exception)
+      SavePage.sidekiq_retries_exhausted_block.call({"retry_count" => 24}, RuntimeError.new)
+    end
+    assert_equal ["SavePage#retries_exhausted"], notices.map { _1[:error_class] }
+    assert_equal entry.id, notices.first.dig(:parameters, :entry_id)
+  end
+
+  test "Honeybadger leaves the retries of an unreadable page to the exhausted report" do
+    assert_includes Honeybadger.config[:"exceptions.ignore"].map(&:to_s), "SavePage::MissingPage"
+  end
+
   test "discards a save with no url instead of retrying it for three weeks" do
     assert_nothing_raised do
       assert_no_difference "Entry.count" do

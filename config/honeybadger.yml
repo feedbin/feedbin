@@ -5,6 +5,8 @@ connection:
   system_ssl_cert_chain: true
 exceptions:
   local_variables: true
+  ignore:
+    - SavePage::MissingPage
 breadcrumbs:
   enabled: false
 insights:

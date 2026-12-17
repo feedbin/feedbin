@@ -10,6 +10,18 @@ class SavePage
   include Sidekiq::Worker
   sidekiq_options queue: :default_critical
 
+  # MissingPage is how a page that couldn't be read asks for a retry, so
+  # Honeybadger ignores it (config/honeybadger.yml) and the page is reported
+  # once, when the retries run out.
+  sidekiq_retries_exhausted do |job, exception|
+    next unless exception.is_a?(MissingPage)
+    ErrorService.notify(
+      error_class: "SavePage#retries_exhausted",
+      error_message: "page never became readable",
+      parameters: {entry_id: exception.entry&.id, retry_count: job["retry_count"]}
+    )
+  end
+
   attr_reader :user, :url, :title, :path
 
   def perform(user_id, url, title, path = nil)
