@@ -9,3 +9,8 @@ breadcrumbs:
   enabled: false
 insights:
   enabled: false
+# A job Sidekiq retries is reported from its 5th attempt, about 7 minutes
+# in, so a blip that a retry rides out -- a search 502, B2 throttling --
+# isn't reported once per attempt. Jobs with retry: false always report.
+sidekiq:
+  attempt_threshold: 5
