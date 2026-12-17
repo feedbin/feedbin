@@ -42,4 +42,15 @@ class ViewLinkCacheMultipleTest < ActiveSupport::TestCase
 
     assert_equal 0, ViewLinkCache.jobs.size
   end
+
+  # An entry can have no URL, or one that doesn't resolve against its feed.
+  # There's nothing to extract then.
+  test "enqueues nothing for an entry without a url" do
+    @inline_entry.update_column(:url, nil)
+    ViewLinkCache.jobs.clear
+
+    ViewLinkCacheMultiple.new.perform(@user.id, [@inline_entry.id, @other_entry.id])
+
+    assert_equal 0, ViewLinkCache.jobs.size
+  end
 end

@@ -10,15 +10,15 @@ class ViewLinkCacheMultiple
     inline_on = user.subscriptions.where(feed_id: feed_ids, view_inline: true).pluck(:feed_id)
 
     entries.each do |entry|
-      if inline_on.include?(entry.feed_id)
-        url = entry.fully_qualified_url
-        expires_at = Expires.expires_in(5.minutes)
-        Sidekiq::Client.push(
-          "args" => [url, expires_at],
-          "class" => ViewLinkCache,
-          "retry" => false
-        )
-      end
+      next unless inline_on.include?(entry.feed_id)
+      next unless url = entry.fully_qualified_url
+
+      expires_at = Expires.expires_in(5.minutes)
+      Sidekiq::Client.push(
+        "args" => [url, expires_at],
+        "class" => ViewLinkCache,
+        "retry" => false
+      )
     end
   end
 end
