@@ -331,6 +331,12 @@ class Entry < ApplicationRecord
     data && data["public_id_alt"]
   end
 
+  # entries.published is nullable and some rows have none; every view formats
+  # it. Some queries select columns without created_at, which then can't help.
+  def published
+    self[:published] || (created_at if has_attribute?(:created_at))
+  end
+
   def published_recently?
     published > 7.days.ago
   end
@@ -502,7 +508,8 @@ class Entry < ApplicationRecord
 
   def ensure_published
     now = Time.now
-    if published.nil? || published > now || published.to_i <= 0
+    stored = self[:published]
+    if stored.nil? || stored > now || stored.to_i <= 0
       self.published = now
     end
     true

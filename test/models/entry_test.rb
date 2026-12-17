@@ -671,4 +671,14 @@ class EntryTest < ActiveSupport::TestCase
       **overrides
     )
   end
+
+  # entries.published is nullable and some rows have none. Every view formats
+  # it, so a missing one reads as the time the entry was created.
+  test "an entry without a published time reads as its creation time" do
+    entry = create_entry(Feed.first)
+    entry.update_column(:published, nil)
+    entry.reload
+
+    assert_equal entry.created_at, entry.published
+  end
 end
