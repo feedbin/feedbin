@@ -264,8 +264,13 @@ class ContentFormatter
       url_context.merge(whitelist: ALLOWLIST_EVERNOTE)
     end
 
+    # ENML refuses namespace declarations. An inline <svg> the sanitizer
+    # removed still leaves its xmlns:svg on the parent, which libxml2 keeps
+    # and Nokogiri has no way to remove, so it comes out of the markup.
+    NAMESPACE_DECLARATION = /\s+xmlns(?::[\w-]+)?="[^"]*"/
+
     def serialize(output)
-      output.to_xml
+      output.to_xml.gsub(NAMESPACE_DECLARATION, "")
     end
   end
 

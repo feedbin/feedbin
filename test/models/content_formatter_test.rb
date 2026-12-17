@@ -28,6 +28,17 @@ class ContentFormatterTest < ActiveSupport::TestCase
     assert_includes result, "http://kottke.org/img.png"
   end
 
+  # ENML refuses namespace declarations. Sanitizing removes an inline <svg>
+  # but serializing left its xmlns:svg on the parent, and Evernote rejected
+  # the note.
+  test "evernote format leaves no namespace declarations" do
+    content = %(<div><p>Hi</p><svg viewBox="0 0 1 1"><path d="M0"/></svg></div>)
+    result = ContentFormatter.evernote_format(content, @entry)
+
+    assert_includes result, "<p>Hi</p>"
+    refute_includes result, "xmlns"
+  end
+
   test "should make summary" do
     content = %(<p>Lorem ipsum dolor sit amet, consectetur adipisicing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>)
     expected = "Lorem ipsum dolor sit amet, consectetur adipisicing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor"
