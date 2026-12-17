@@ -7,6 +7,17 @@ class MercuryParser
     end
   end
 
+  # The extract service answered with something other than JSON, such as an
+  # error page from it or a proxy in front of it.
+  class Error < StandardError
+    attr_reader :status
+
+    def initialize(message = nil, status: nil)
+      @status = status
+      super(message)
+    end
+  end
+
   attr_reader :url
 
   # The extract service is optional. Development runs without it.
@@ -101,6 +112,10 @@ class MercuryParser
         response.post(service_url, json: {body: @html})
       else
         response.get(service_url)
+      end
+
+      unless response.mime_type == "application/json"
+        raise Error.new("extract service answered #{response.status} #{response.mime_type}", status: response.status.code)
       end
 
       response.parse

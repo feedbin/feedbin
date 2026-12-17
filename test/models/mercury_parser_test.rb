@@ -52,4 +52,26 @@ class MercuryParserTest < ActiveSupport::TestCase
       assert_equal "<p>Body</p>", parser.content
     end
   end
+
+  # The extract service, or something in front of it, can answer with an HTML
+  # error page. That says what came back instead of failing to parse it.
+  test "an answer that isn't JSON raises with its status and type" do
+    with_env(CONFIGURED) do
+      stub_request(:get, /extract\.example\.com/)
+        .to_return(status: 502, body: "<html>Bad Gateway</html>", headers: {"Content-Type" => "text/html"})
+
+      error = assert_raises(MercuryParser::Error) { MercuryParser.parse(URL) }
+      assert_equal 502, error.status
+      assert_includes error.message, "text/html"
+    end
+  end
+
+  test "a JSON answer parses" do
+    with_env(CONFIGURED) do
+      stub_request(:get, /extract\.example\.com/)
+        .to_return(status: 200, body: {title: "Hi", content: "<p>Body</p>"}.to_json, headers: {"Content-Type" => "application/json; charset=utf-8"})
+
+      assert_equal "<p>Body</p>", MercuryParser.parse(URL).content
+    end
+  end
 end
