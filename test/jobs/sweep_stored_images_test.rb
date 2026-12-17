@@ -6,6 +6,11 @@ class SweepStoredImagesTest < ActiveSupport::TestCase
     @url = "http://example.com/shared.jpg"
   end
 
+  def sweep(paths)
+    SweepStoredImages.new.perform(paths)
+    SweepStoredImages::Drain.new.perform
+  end
+
   def stub_batch_delete
     stub_request(:post, "https://test-account.storage.example.com/images-test/?delete")
       .to_return(status: 200, body: "<DeleteResult/>", headers: {content_type: "application/xml"})
@@ -32,7 +37,7 @@ class SweepStoredImagesTest < ActiveSupport::TestCase
       stub_batch_delete
       orphan = Image.content_storage_path_for(SecureRandom.hex(16), "32x32", "png")
 
-      SweepStoredImages.new.perform([orphan])
+      sweep([orphan])
 
       assert_requested :post, "https://test-account.storage.example.com/images-test/?delete", times: 1 do |request|
         request.body.include?(orphan)
@@ -48,15 +53,17 @@ class SweepStoredImagesTest < ActiveSupport::TestCase
       shared = Image.content_storage_path_for(SecureRandom.hex(16), "32x32", "png")
       seed_icon_row(shared)
 
-      SweepStoredImages.new.perform([shared])
+      sweep([shared])
 
       assert_not_requested batch
     end
   end
 
   test "does nothing with no paths" do
-    assert_nothing_raised do
-      SweepStoredImages.new.perform([])
+    with_env("UNIFIED_BUCKET_IMAGES" => "images-test") do
+      batch = stub_batch_delete
+      sweep([])
+      assert_not_requested batch
     end
   end
 
@@ -71,7 +78,7 @@ class SweepStoredImagesTest < ActiveSupport::TestCase
 
       seed_row(provider_id: 2)
 
-      SweepStoredImages.new.perform([path])
+      sweep([path])
 
       assert_not_requested batch
     end
@@ -83,11 +90,42 @@ class SweepStoredImagesTest < ActiveSupport::TestCase
       two = Image.storage_path_for("http://example.com/other.jpg", "542x304")
       batch = stub_batch_delete
 
-      SweepStoredImages.new.perform([one, two])
+      sweep([one, two])
 
       assert_requested batch, times: 1
       assert_requested :post, "https://test-account.storage.example.com/images-test/?delete", times: 1 do |request|
         request.body.include?(one) && request.body.include?(two)
+      end
+    end
+  end
+
+  test "a run deletes a fixed number of paths and leaves the rest queued" do
+    with_env("UNIFIED_BUCKET_IMAGES" => "images-test") do
+      batch = stub_batch_delete
+      per_run = SweepStoredImages::Drain::PATHS_PER_RUN
+      paths = (per_run + 5).times.map { Image.content_storage_path_for(SecureRandom.hex(16), "32x32", "png") }
+
+      sweep(paths)
+
+      assert_requested batch, times: per_run / SweepStoredImages::Drain::PATHS_PER_REQUEST
+      assert_equal 5, Sidekiq.redis { it.call("SCARD", SweepStoredImages::SET_NAME) }
+    end
+  end
+
+  # B2 answers SlowDown when it gets too many requests. The paths wait in the
+  # set for a later run instead of the job raising.
+  test "a throttled delete leaves its paths queued" do
+    with_env("UNIFIED_BUCKET_IMAGES" => "images-test") do
+      stub_request(:post, "https://test-account.storage.example.com/images-test/?delete")
+        .to_return(status: 503, body: "<Error><Code>SlowDown</Code></Error>", headers: {content_type: "application/xml"})
+        .then.to_return(status: 200, body: "<DeleteResult/>", headers: {content_type: "application/xml"})
+      path = Image.content_storage_path_for(SecureRandom.hex(16), "32x32", "png")
+
+      assert_nothing_raised { sweep([path]) }
+
+      SweepStoredImages::Drain.new.perform
+      assert_requested :post, "https://test-account.storage.example.com/images-test/?delete", times: 2 do |request|
+        request.body.include?(path)
       end
     end
   end
@@ -109,11 +147,11 @@ class SweepStoredImagesTest < ActiveSupport::TestCase
       batch = stub_batch_delete
 
       one.delete
-      SweepStoredImages.new.perform([shared_path])
+      sweep([shared_path])
       assert_not_requested batch
 
       two.delete
-      SweepStoredImages.new.perform([shared_path])
+      sweep([shared_path])
       assert_requested :post, "https://test-account.storage.example.com/images-test/?delete", times: 1 do |request|
         request.body.include?(shared_path)
       end
