@@ -93,7 +93,14 @@ module ImageCrawler
     end
 
     def find_image_urls
-      Nokogiri::HTML5(@entry.content)
+      document = begin
+        Nokogiri::HTML5(@entry.content)
+      rescue ArgumentError
+        # Past the parser's depth or attribute limits: no images to find.
+        return []
+      end
+
+      document
         .css(IMAGE_SELECTORS.join(","))
         .sort_by do |element|
           IMAGE_SELECTORS.index { element.matches?(it) }

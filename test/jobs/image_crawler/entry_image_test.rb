@@ -20,6 +20,13 @@ module ImageCrawler
       end
     end
 
+    # Nokogiri's HTML5 parser refuses a tree deeper than 400 elements.
+    test "content nested too deep to parse has no images to find" do
+      @entry.update_column(:content, "<div>" * 500 + %(<img src="/img">) + "</div>" * 500)
+
+      assert_nothing_raised { EntryImage.new.perform(@entry.public_id) }
+    end
+
     test "should enqueue Find with parsed urls" do
 
       content = <<-EOT

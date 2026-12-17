@@ -47,7 +47,12 @@ class HarvestEmbeds
   # a micropost's linked video among them (Entry#linked_video_id). HarvestLinks
   # saves that page later, and the save scans again.
   def scan(entry)
-    document = Nokogiri::HTML5(entry.content)
+    document = begin
+      Nokogiri::HTML5(entry.content)
+    rescue ArgumentError
+      # Past the parser's depth or attribute limits: no links to find.
+      Nokogiri::HTML5("")
+    end
     shown = [*youtube_ids(document.css("iframe"), "src"), entry.data&.safe_dig("youtube_video_id"), entry.linked_video_id].compact.uniq
     linked = youtube_ids(document.css("a"), "href")
     record_videos(entry, shown)

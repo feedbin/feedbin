@@ -17,6 +17,17 @@ class HarvestEmbedsTest < ActiveSupport::TestCase
 
   end
 
+  # Nokogiri's HTML5 parser refuses an element with more than 400 attributes.
+  # The entry's own recorded video is still harvested.
+  test "content too large to parse still harvests the entry's own video" do
+    attributes = 500.times.map { %(data-a#{it}="x") }.join(" ")
+    @entry.update_columns(content: "<div #{attributes}></div>", data: {"youtube_video_id" => "video_id"})
+
+    assert_difference -> { Sidekiq.redis { it.scard(HarvestEmbeds::SET_NAME) } }, +1 do
+      HarvestEmbeds.new.perform(@entry.id)
+    end
+  end
+
   test "should harvest from youtube feed" do
     @entry.update(data: {youtube_video_id: "video_id"})
 
