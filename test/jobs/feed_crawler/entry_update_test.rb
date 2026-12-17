@@ -55,6 +55,17 @@ module FeedCrawler
       assert_nil entry.edited_at
     end
 
+    # Nokogiri's HTML5 parser refuses an element with more than 400
+    # attributes. Content it can't measure is no significant change.
+    test "content too large to parse is no significant change and reports nothing" do
+      attributes = 500.times.map { %(data-a#{it}="x") }.join(" ")
+      update = EntryUpdate.new({}, nil)
+
+      ErrorService.stub(:notify, ->(*) { flunk "reported a parse limit" }) do
+        assert_equal false, update.significant_change?("<p>old</p>", "<div #{attributes}>#{"new " * 50}</div>")
+      end
+    end
+
     test "small change keeps the original" do
       second = significant(@old_content)
       EntryUpdate.create!(update_data(second), @entry)

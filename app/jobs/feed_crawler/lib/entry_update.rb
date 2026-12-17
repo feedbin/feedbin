@@ -52,6 +52,9 @@ module FeedCrawler
       original_length = Sanitize.fragment(current_content).length
       new_length = Sanitize.fragment(new_content).length
       new_length - original_length > 50
+    rescue ArgumentError
+      # Past Nokogiri's depth or attribute limits: can't be measured.
+      false
     rescue Exception => e
       ErrorService.notify(
         error_class: "Receiver#detect_significant_change",
