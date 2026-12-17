@@ -24,7 +24,7 @@ class HarvestLinks
       @entry.content = ApplicationController.render template: "entries/_tweet_default", formats: :html, locals: {entry: @entry}, layout: nil
       @entry.save!
     end
-  rescue HTTP::TimeoutError, HTTP::ConnectionError
+  rescue HTTP::TimeoutError, HTTP::ConnectionError, MercuryParser::Error
   end
 
   def find_micropost_urls
@@ -57,6 +57,7 @@ class HarvestLinks
 
   def extract_candidate?(url)
     parsed = Addressable::URI.heuristic_parse(url)
+    return false if parsed.nil?
     return false if parsed.path.length < 2 && parsed.query.nil?
     return false if same_host?(parsed.host, "twitter.com")
     # entries.url is nullable and Entry#hostname rescues to nil besides. An

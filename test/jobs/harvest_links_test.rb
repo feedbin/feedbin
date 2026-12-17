@@ -136,6 +136,28 @@ class HarvestLinksTest < ActiveSupport::TestCase
     assert job.extract_candidate?("https://twitter.company.example/story")
   end
 
+  # A micropost can hold an <a> with no href.
+  test "a link without an address is not a candidate" do
+    entry = create_tweet_entry(@user.feeds.first)
+    job = HarvestLinks.new
+    job.instance_variable_set(:@entry, entry)
+
+    assert_not job.extract_candidate?(nil)
+    assert_not job.extract_candidate?("")
+  end
+
+  # Extracting is best effort: the entry keeps its content without the page.
+  test "an extract service error saves no page and reports nothing" do
+    xml = File.read(support_file("microposts.xml"))
+    parsed = Feedkit::Parser::XMLFeed.new(xml, "http://example.com")
+    entry = Feed.create_from_parsed_feed(parsed).entries.first
+    stub_request(:get, /extract\.example\.com/)
+      .to_return(status: 502, body: "<html>Bad Gateway</html>", headers: {"Content-Type" => "text/html"})
+
+    assert_nothing_raised { HarvestLinks.new.perform(entry.id) }
+    assert_nil entry.reload.data["saved_pages"]
+  end
+
   private
 
   def youtube_link_entry(video_id)
