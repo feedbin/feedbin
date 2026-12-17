@@ -99,6 +99,14 @@ class ContentFormatterTest < ActiveSupport::TestCase
     end
   end
 
+  test "an image whose host IDNA prohibits is left unproxied instead of failing the rendering" do
+    with_env("CAMO_HOST" => "https://example.com", "CAMO_KEY" => "secret") do
+      result = ContentFormatter.render(:api, %(<p>text</p><img src="http://a\u0080b.com/img.png">), entry: @entry)
+      assert_includes result, "text"
+      refute_includes result, "data-camo-src"
+    end
+  end
+
   test "api_format output is unchanged without camo" do
     with_env("CAMO_HOST" => nil, "CAMO_KEY" => nil) do
       assert_equal %(<img src="http://kottke.org/img.png">), ContentFormatter.api_format(%(<img src="http://kottke.org/img.png">), @entry)

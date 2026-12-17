@@ -40,7 +40,7 @@ GIT
 
 GIT
   remote: https://github.com/feedbin/feedkit.git
-  revision: bbbfc771f3815e970224ecbeb90267fdbd0ea2a8
+  revision: 034928b6fec76d68e807f7a094f3d6fb5265a1d3
   branch: main
   specs:
     feedkit (0.1.0)
@@ -54,7 +54,7 @@ GIT
 
 GIT
   remote: https://github.com/feedbin/html-pipeline.git
-  revision: 04e2e23a1825bc18ab51d3f67fd96df98eb88fff
+  revision: efbefd17b449bebc9ef7d6883e6240e60209a842
   branch: feedbin
   specs:
     html-pipeline (2.4.2)
