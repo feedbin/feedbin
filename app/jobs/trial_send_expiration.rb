@@ -8,5 +8,8 @@ class TrialSendExpiration
       UserMailer.trial_expiration(user_id).deliver
     end
   rescue ActiveRecord::RecordNotFound
+  # The ApiInputError family means the address can never be delivered to,
+  # such as one without an @, which signup doesn't refuse.
+  rescue Postmark::ApiInputError
   end
 end

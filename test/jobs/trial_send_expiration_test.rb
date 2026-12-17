@@ -15,4 +15,16 @@ class TrialSendExpirationTest < ActiveSupport::TestCase
       TrialSendExpiration.new.perform(user.id)
     end
   end
+
+  # Signup doesn't check an address's form, and Postmark refuses one without
+  # an @. Retrying can't change that.
+  test "an address Postmark refuses is passed over" do
+    user = users(:ann)
+    refused = Object.new
+    def refused.deliver = raise(Postmark::InvalidEmailRequestError.new(300, "Illegal email address", {}))
+
+    UserMailer.stub(:trial_expiration, refused) do
+      assert_nothing_raised { TrialSendExpiration.new.perform(user.id) }
+    end
+  end
 end
