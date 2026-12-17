@@ -149,4 +149,34 @@ class EmailNewsletterTest < ActiveSupport::TestCase
     assert_nil newsletter.html
     assert_nil newsletter.content
   end
+
+  # Amazon SES relays can label a part with a transfer encoding of their own
+  # that the mail gem doesn't know. The body underneath is unencoded.
+  test "a part with an unknown transfer encoding is read as is" do
+    source = <<~EMAIL
+      From: News <news@example.com>
+      To: token@newsletters.feedbin.com
+      Subject: Hi
+      Date: Tue, 18 May 2021 14:16:22 -0700
+      MIME-Version: 1.0
+      Content-Type: multipart/alternative; boundary="b"
+
+      --b
+      Content-Type: text/plain; charset=utf-8
+      Content-Transfer-Encoding: amazonses
+
+      Plain body
+      --b
+      Content-Type: text/html; charset=utf-8
+      Content-Transfer-Encoding: amazonses
+
+      <p>HTML body</p>
+      --b--
+    EMAIL
+
+    newsletter = EmailNewsletter.new(Mail.from_source(source), "token")
+
+    assert_includes newsletter.html, "<p>HTML body</p>"
+    assert_includes newsletter.text, "Plain body"
+  end
 end

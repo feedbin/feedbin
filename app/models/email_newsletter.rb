@@ -51,11 +51,11 @@ class EmailNewsletter
   end
 
   def text
-    to_utf8(@email.text_part&.decoded || (!html? && decoded_body) || nil)
+    to_utf8(decode(@email.text_part) || (!html? && decoded_body) || nil)
   end
 
   def html
-    to_utf8(@email.html_part&.decoded || (html? && decoded_body) || nil)
+    to_utf8(decode(@email.html_part) || (html? && decoded_body) || nil)
   end
 
   def content
@@ -111,7 +111,15 @@ class EmailNewsletter
   # Mail::Message#decoded raises NoMethodError on a multipart message, so only
   # fall back to the whole-message body when there is a single decodable body.
   def decoded_body
-    @email.decoded unless @email.multipart?
+    decode(@email) unless @email.multipart?
+  end
+
+  # Amazon SES relays can label a part with a transfer encoding of their own,
+  # such as "amazonses", that the mail gem refuses. The body is unencoded.
+  def decode(part)
+    part&.decoded
+  rescue Mail::UnknownEncodingType
+    part.body.raw_source
   end
 
   def html?
