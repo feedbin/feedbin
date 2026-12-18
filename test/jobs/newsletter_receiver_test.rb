@@ -255,6 +255,28 @@ class NewsletterReceiverTest < ActiveSupport::TestCase
     assert_requested :delete, @file_url_html
   end
 
+  test "leaves an object outside the relay bucket unread and undeleted" do
+    foreign_url = "https://other-bucket.s3.amazonaws.com/path.to.html.email"
+    stub_request_file("email_html.eml", foreign_url)
+    stub_request(:delete, foreign_url).to_return(status: 204)
+
+    assert_no_difference("Entry.count") do
+      NewsletterReceiver.new.perform(@token, "s3://other-bucket/path.to.html.email")
+    end
+
+    assert_not_requested :get, foreign_url
+    assert_not_requested :delete, foreign_url
+  end
+
+  test "refuses every bucket while the relay bucket is not configured" do
+    with_env("NEWSLETTER_RELAY_BUCKET" => "") do
+      error = assert_raises(RuntimeError) { NewsletterReceiver.new.perform(@token, @s3_url_html) }
+      assert_equal "NEWSLETTER_RELAY_BUCKET is not set", error.message
+    end
+
+    assert_not_requested :delete, @file_url_html
+  end
+
   test "unstorable_attributes is empty when every attribute is storable" do
     receiver = NewsletterReceiver.new
     attributes = {author: "José", content: "<p>ok</p>", data: {newsletter_to: "fin"}}

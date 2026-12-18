@@ -6,6 +6,15 @@ class NewsletterReceiver
   def perform(address, url)
     @address = Mail::Address.new(address)
     @url = Addressable::URI.parse(url)
+
+    # The URL arrives in the request, and this job reads and then deletes the
+    # object it names with the app's own storage key. Only the relay bucket is
+    # ever a legitimate source; anything else is left untouched.
+    if @url.host != relay_bucket
+      Sidekiq.logger.info "Newsletter refused, not the relay bucket address=#{address} url=#{url}"
+      return
+    end
+
     @user = original_authentication_token&.user
 
     Sidekiq.logger.info "Newsletter processing user_id=#{@user&.id} address=#{address} url=#{url}"
@@ -89,6 +98,10 @@ class NewsletterReceiver
 
   def storage_path
     @url.path.delete_prefix("/")
+  end
+
+  def relay_bucket
+    ENV["NEWSLETTER_RELAY_BUCKET"].presence || raise("NEWSLETTER_RELAY_BUCKET is not set")
   end
 
   def full_authentication_token
