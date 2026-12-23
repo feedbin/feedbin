@@ -241,6 +241,13 @@ class ContentFormatterTest < ActiveSupport::TestCase
     assert_equal %(<figure><a></a><svg></svg></figure>), result
   end
 
+  test "web and api formats remove Substack's editor label from preformatted blocks" do
+    content = %(<div class="preformatted-block"><label class="hide-text" contenteditable="false">Text within this block</label><pre class="text">a   b</pre></div><label>Kept</label>)
+    expected = %(<div><pre>a   b</pre></div><label>Kept</label>)
+    assert_equal expected, ContentFormatter.format!(content)
+    assert_equal expected, ContentFormatter.api_format(content, @entry)
+  end
+
   test "format! accepts an explicit base_url instead of an entry" do
     content = %(<p><a href="/link"><img src="/img.png"></a></p>)
     result = ContentFormatter.format!(content, nil, "http://override.example/")

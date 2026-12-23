@@ -181,6 +181,7 @@ class ContentFormatter
       [
         HTML::Pipeline::LazyLoadFilter,
         ContentFilters::FigureControls,
+        ContentFilters::EditorLabels,
         (ContentFilters::Substack if substack?),
         (HTML::Pipeline::AbsoluteHrefFilter if resolves_urls?),
         (HTML::Pipeline::AbsoluteSourceFilter if resolves_urls?),
@@ -220,6 +221,7 @@ class ContentFormatter
         (HTML::Pipeline::AbsoluteSourceFilter if resolves_urls?),
         (HTML::Pipeline::AbsoluteHrefFilter if resolves_urls?),
         HTML::Pipeline::ProtocolFilter,
+        ContentFilters::EditorLabels,
         ContentFilters::Scrub,
         ContentFilters::Attributes,
         (HTML::Pipeline::CamoFilter if camo?)
@@ -304,7 +306,7 @@ class ContentFormatter
   # The version stored renderings are written with. A stored rendering with
   # another version is re-rendered on read. Bump it with any change that
   # alters output; the fingerprint test fails until you do.
-  VERSION = 3
+  VERSION = 4
 
   # redcarpet paragraphs text entries; addressable normalizes every URL the
   # filters rewrite.
